@@ -6,24 +6,101 @@
     <meta name="description" content="Explore market correlations and compare two hypothetical portfolios using synthetic data.">
     <title>Financial Pattern Intelligence</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.css">
     <style>
       body { margin: 0; color: #172a3d; background: #f5f8fa; font: 1rem/1.5 system-ui, sans-serif; }
-      .startup { max-width: 42rem; margin: 3rem auto; padding: 0 1rem; }
-      .startup h1 { font-size: clamp(1.5rem, 4vw, 2rem); margin-bottom: .5rem; }
+      .startup {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: grid;
+        place-items: center;
+        padding: 1rem;
+        background: #f5f8fa;
+        overflow: auto;
+      }
+      .startup[hidden] { display: none; }
+      .startup-panel {
+        box-sizing: border-box;
+        width: min(100%, 32rem);
+        padding: clamp(1.25rem, 5vw, 2.5rem);
+        border: 1px solid #d8e3ec;
+        border-radius: .75rem;
+        background: #fff;
+      }
+      .startup-panel h1 {
+        margin: 0 0 .65rem;
+        font-size: clamp(1.5rem, 4vw, 2rem);
+        line-height: 1.2;
+        letter-spacing: -.035em;
+      }
+      .startup-status { margin: 0 0 .75rem; font-weight: 600; }
+      .startup-note { margin: .75rem 0 0; color: #465d72; font-size: .9rem; }
+      .startup-track {
+        position: relative;
+        height: .3rem;
+        border-radius: 1rem;
+        background: #e3f1ee;
+        overflow: hidden;
+      }
+      .startup-track span {
+        position: absolute;
+        inset-block: 0;
+        width: 30%;
+        border-radius: inherit;
+        background: #146d61;
+        animation: loading 1.65s ease-in-out infinite alternate;
+      }
+      .startup-retry { display: inline-block; margin-top: 1rem; color: #146d61; }
+      .startup-retry[hidden], .startup-track[hidden] { display: none; }
+      @keyframes loading { from { transform: translateX(0); } to { transform: translateX(233%); } }
+      @media (prefers-reduced-motion: reduce) {
+        .startup-track span { animation: none; }
+      }
     </style>
   </head>
   <body>
-    <div id="app">
-      <section class="startup">
-        <h1>Financial Pattern Intelligence</h1>
-        <p id="startup-status" role="status">Loading the synthetic research demo. The first visit downloads the Python runtime.</p>
+    <section class="startup" id="startup" aria-labelledby="startup-title">
+      <div class="startup-panel">
+        <h1 id="startup-title">Financial Pattern Intelligence</h1>
+        <p id="startup-status" class="startup-status" role="status">Loading the financial analytics engine in your browser…</p>
+        <div id="startup-track" class="startup-track" aria-hidden="true"><span></span></div>
+        <p id="startup-note" class="startup-note">The first visit downloads Python and the charting libraries. This demo uses synthetic data.</p>
+        <a id="startup-retry" class="startup-retry" href="" hidden>Reload the demo</a>
         <noscript><p>Enable JavaScript to run the Python dashboards in your browser.</p></noscript>
-      </section>
-    </div>
+      </div>
+    </section>
+    <div id="app" aria-busy="true" inert></div>
     <script type="module">
       const root = document.getElementById("app");
-      const fallback = root.firstElementChild;
+      const startup = document.getElementById("startup");
+      const status = document.getElementById("startup-status");
+      const note = document.getElementById("startup-note");
+      const retry = document.getElementById("startup-retry");
+      const pendingMessage = setTimeout(() => {
+        note.textContent = "Still loading. The first visit can take longer on a slow connection or device.";
+      }, 45000);
+      const observer = new MutationObserver(() => {
+        if (root.querySelector('[data-testid="stException"]')) {
+          showStartupError();
+        } else if (root.querySelector('input[type="radio"]:checked') && root.querySelector(".js-plotly-plot .main-svg")) {
+          observer.disconnect();
+          clearTimeout(pendingMessage);
+          root.setAttribute("aria-busy", "false");
+          root.inert = false;
+          startup.hidden = true;
+        }
+      });
+
+      function showStartupError() {
+        observer.disconnect();
+        clearTimeout(pendingMessage);
+        root.setAttribute("aria-busy", "false");
+        status.textContent = "The demo could not start.";
+        note.textContent = "Check your internet connection, then reload to try again.";
+        document.getElementById("startup-track").hidden = true;
+        retry.hidden = false;
+      }
+
       root.addEventListener("click", (event) => {
         const button = event.composedPath().find(
           (element) => element instanceof HTMLButtonElement && element.dataset.fpiReport,
@@ -41,11 +118,21 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });
       try {
+        const stylesheet = document.createElement("link");
+        stylesheet.rel = "stylesheet";
+        stylesheet.href = "https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.css";
+        const stylesReady = new Promise((resolve, reject) => {
+          stylesheet.addEventListener("load", resolve, { once: true });
+          stylesheet.addEventListener("error", reject, { once: true });
+        });
+        document.head.append(stylesheet);
         const [{ mount }, response] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.js"),
           fetch("./app.json"),
+          stylesReady,
         ]);
         if (!response.ok) throw new Error("Could not retrieve the application files.");
+        observer.observe(root, { childList: true, subtree: true });
         mount({
           entrypoint: "streamlit_app.py",
           files: await response.json(),
@@ -53,9 +140,7 @@
           requirements: ["pandas", "requests", "plotly==6.9.0", "tzdata"],
         }, root);
       } catch (error) {
-        fallback.querySelector("#startup-status").textContent =
-          "The demo could not start. Check your internet connection and reload.";
-        root.replaceChildren(fallback);
+        showStartupError();
         console.error(error);
       }
     </script>

@@ -19,13 +19,13 @@ Open `http://127.0.0.1:8765/` in a modern browser. Use a fresh output directory 
 
 1. Merge the approved deployment changes into `main`.
 2. In the public GitHub repository, open **Settings → Pages** and choose **GitHub Actions** as the source.
-3. In **Actions → Build public demo**, run the workflow on `main` with **Publish to GitHub Pages** enabled. By default the workflow only builds an artifact. The publish job is restricted to `main`.
+3. In **Actions → Build public demo**, run the workflow on `main` with **Publish to GitHub Pages** enabled. Pull requests touching the demo build an artifact. A manual run also only builds an artifact by default. The publish job is restricted to `main`.
 4. Open the URL shown by the workflow while signed out. Check both dashboards and download the synthetic research summary. Run the same workflow on later approved versions of `main` to update the site.
 
 ## Runtime and limits
 
 - The public entrypoint pins `@stlite/browser` 1.13.0 and Plotly 6.9.0. This Stlite release bundles Streamlit 1.65.0 and uses Pyodide with Python 3.14. Pyodide supplies browser-compatible builds of packages such as NumPy and Pandas. JavaScript starts the Python runtime and saves the report. The financial calculations run in Python.
-- Initial load downloads the runtime and its packages from public package CDNs. A connection is needed to load the hosted demo, even though the observations are synthetic. Corporate networks that block those CDNs can prevent startup. The local Streamlit app can run its synthetic demo without internet access after setup.
+- Initial load downloads the runtime and its packages from public package CDNs. The startup screen remains visible until the dashboard controls and first chart are ready. A connection is needed to load the hosted demo, even though the observations are synthetic. Corporate networks that block those CDNs can prevent startup. The local Streamlit app can run its synthetic demo without internet access after setup.
 - Startup time and memory depend on network speed, cache, and device. Narrow Chromium viewports test layout, while physical phone performance depends on the device. Reopening or refreshing can reset interactive selections.
 - GitHub Pages has no app server to sleep. The published site limit is 1 GB, and the soft bandwidth limit is 100 GB per month. This is a public portfolio demonstration under the [GitHub Pages usage limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
 

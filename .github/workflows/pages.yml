@@ -1,6 +1,14 @@
 name: Build public demo
 
 on:
+  pull_request:
+    paths:
+      - public/**
+      - app/**
+      - src/fpi/**
+      - .streamlit/**
+      - LICENSE
+      - .github/workflows/pages.yml
   workflow_dispatch:
     inputs:
       publish:
@@ -27,7 +35,7 @@ jobs:
           path: _site
 
   deploy:
-    if: inputs.publish && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
