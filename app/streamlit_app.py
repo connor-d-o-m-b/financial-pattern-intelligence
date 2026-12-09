@@ -7,6 +7,7 @@ from plotly.subplots import make_subplots
 
 from fpi.alignment import align_monthly
 from fpi.data import SERIES, DataError, fetch_fred
+from fpi.portfolio_dashboard import render as render_portfolio
 from fpi.statistics import format_coefficient, interpret, rolling_correlation, summarize
 
 st.set_page_config(page_title="Financial Pattern Intelligence", layout="wide")
@@ -80,6 +81,15 @@ def render_correlation_chart(rolling, window):
         paper_bgcolor="#F3F6F8", plot_bgcolor="#FFFFFF",
     )
     st.plotly_chart(chart, width="stretch")
+
+
+page = st.radio(
+    "Workspace", ["Market Research", "Portfolio Risk Intelligence"],
+    horizontal=True, label_visibility="collapsed",
+)
+if page == "Portfolio Risk Intelligence":
+    render_portfolio()
+    st.stop()
 
 
 st.title("Financial Pattern Intelligence")

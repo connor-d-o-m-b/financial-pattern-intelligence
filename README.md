@@ -33,6 +33,10 @@ On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1
 
 See the [calculation and data notes](docs/methodology.md) and [development roadmap](docs/roadmap.md).
 
+## Portfolio Risk Intelligence
+
+Select **Portfolio Risk Intelligence** at the top of the app. Start with the synthetic demo or import monthly, dividend-reinvested total-return levels that you have permission to use. Set two long-only allocations totaling 100% each. Compare return and risk, inspect concentration and risk contribution, and replay both over the same stress windows. The [portfolio methodology](docs/portfolio-methodology.md) documents the CSV format, data sourcing, rebalancing, and limitations.
+
 ## Test locally
 
 ```sh
