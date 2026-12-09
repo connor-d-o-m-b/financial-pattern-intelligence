@@ -4,6 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from fpi.dashboard_theme import INDIGO, TEAL, style_chart
 from fpi.portfolio import (
     allocation, asset_correlations, concentration, drawdown_path, growth, performance, portfolio_returns,
     risk_shares, stress_result,
@@ -11,7 +12,8 @@ from fpi.portfolio import (
 from fpi.portfolio_data import common_returns, demo_levels, read_levels
 
 NAMES = ("Portfolio A", "Portfolio B")
-COLORS = ("#17685F", "#4966AA")
+COLORS = (TEAL, INDIGO)
+LINE_STYLES = ("solid", "dash")
 HISTORICAL_WINDOWS = (
     ("Global financial crisis", "2007-10", "2009-03"),
     ("COVID-19 market selloff", "2020-02", "2020-03"),
@@ -41,89 +43,93 @@ def build_weights(assets, source):
     return portfolios
 
 
-def recovery_label(dd):
-    if dd.trough is None:
+def brief_recovery(drawdown):
+    if drawdown.trough is None:
         return "No drawdown"
-    if dd.recovery is None:
-        return f"Unrecovered · trough {dd.trough}"
-    return f"{dd.recovery_months} months · {dd.trough} to {dd.recovery}"
+    if drawdown.recovery is None:
+        return "Unrecovered"
+    months = drawdown.recovery_months
+    return f"{months} month" if months == 1 else f"{months} months"
 
 
-def performance_table(returns, risk_free):
-    results = [performance(returns[name], risk_free) for name in NAMES]
+def performance_table(results):
     table = {
         name: [
             f"{result.annual_return:.2%}",
             f"{result.volatility:.2%}",
             f"{result.sharpe:.2f}" if result.sharpe is not None else "Unavailable",
             f"{result.drawdown.depth:.2%}",
-            recovery_label(result.drawdown).split(" · ", 1)[0],
+            brief_recovery(result.drawdown),
         ]
         for name, result in zip(NAMES, results)
     }
-    frame = pd.DataFrame(table, index=[
+    st.table(pd.DataFrame(table, index=[
         "Annualized return", "Annualized volatility", "Sharpe ratio",
         "Maximum drawdown", "Recovery from trough",
-    ])
-    st.dataframe(
-        frame, width="stretch",
-        column_config={name: st.column_config.TextColumn(width=100) for name in NAMES},
-    )
-    with st.expander("Drawdown and recovery dates"):
-        for name, result in zip(NAMES, results):
-            dd = result.drawdown
-            if dd.peak is None:
-                st.write(f"{name} had no drawdown.")
-            else:
-                end = f"recovered {dd.recovery}" if dd.recovery else "unrecovered at sample end"
-                st.write(f"{name} · Peak {dd.peak} · Trough {dd.trough} · {end}")
-    return results
+    ]), border="horizontal")
 
 
-def findings(results, weights, synthetic):
-    st.subheader("Research Findings")
-    for i, (name, result, allocation_weights) in enumerate(zip(NAMES, results, weights)):
-        other = results[1 - i]
-        largest = allocation_weights.idxmax()
-        effective = concentration(allocation_weights)[1]
-        st.write(
-            f"{name} allocated {allocation_weights[largest]:.1%} to its largest position ({largest}). "
-            f"Its weight-based effective holding count was {effective:.2f}."
+def finding_text(results):
+    first, second = results
+    first_depth, second_depth = [f"{result.drawdown.depth:.2%}" for result in results]
+    if first_depth != second_depth:
+        winner = 0 if first.drawdown.depth > second.drawdown.depth else 1
+        name, other = NAMES[winner], NAMES[1 - winner]
+        shallow, deep = results[winner].drawdown, results[1 - winner].drawdown
+        lead = f"{name} had the shallower maximum drawdown."
+        if shallow.recovery_months is not None and deep.recovery_months is not None:
+            if shallow.recovery_months > deep.recovery_months:
+                lead = f"{name} fell less but took longer to recover."
+            elif shallow.recovery_months < deep.recovery_months:
+                lead = f"{name} fell less and recovered faster."
+        return (
+            lead,
+            f"Maximum drawdown was {shallow.depth:.2%} for {name} and {deep.depth:.2%} for {other}. "
+            f"Recovery from the trough: {name}, {brief_recovery(shallow).lower()}; "
+            f"{other}, {brief_recovery(deep).lower()}.",
         )
-        if result.volatility < other.volatility and abs(result.volatility - other.volatility) >= .00005:
-            st.write(
-                f"{name} had lower annualized volatility, at {result.volatility:.2%} versus {other.volatility:.2%}. "
-                "This measures the spread of monthly returns during the selected sample."
-            )
-        if result.drawdown.depth < other.drawdown.depth and abs(result.drawdown.depth - other.drawdown.depth) >= .00005:
-            st.write(
-                f"{name} had the deeper peak-to-trough decline ({result.drawdown.depth:.2%}). "
-                f"Recovery from its trough: {recovery_label(result.drawdown).lower()}."
-            )
-    if results[0].volatility == results[1].volatility and results[0].drawdown.depth == results[1].drawdown.depth:
-        st.write("The two portfolios had the same measured volatility and maximum drawdown.")
-    st.caption(
-        "These findings use invented observations." if synthetic else
-        "These findings describe the imported observations. Historical results do not predict future performance."
+
+    first_vol, second_vol = [f"{result.volatility:.2%}" for result in results]
+    if first_vol != second_vol:
+        name = NAMES[0 if first.volatility < second.volatility else 1]
+        return (
+            f"{name} had lower annualized volatility.",
+            f"Volatility was {first_vol} for Portfolio A and {second_vol} for Portfolio B. "
+            f"Both had a maximum drawdown of {first_depth} at the displayed precision.",
+        )
+    return (
+        "The portfolios had the same drawdown and volatility at the displayed precision.",
+        f"Both showed a maximum drawdown of {first_depth} and annualized volatility of {first_vol}.",
     )
 
 
-def render_paths(returns):
-    for title, percent in (("Growth index (starts at 100)", False), ("Drawdown from prior peak", True)):
+def render_paths(returns, results):
+    for title, percent in (("Drawdown from prior peak", True), ("Cumulative growth", False)):
         st.subheader(title)
+        st.caption("Percent below each portfolio’s prior peak." if percent else
+                   "Growth index starts at 100 immediately before the first return month.")
         fig = go.Figure()
-        for name, color in zip(NAMES, COLORS):
+        for name, color, dash in zip(NAMES, COLORS, LINE_STYLES):
             wealth = growth(returns[name])
             values = drawdown_path(wealth) if percent else wealth * 100
             fig.add_scatter(
                 x=values.index.to_timestamp("M"), y=values, name=name,
-                mode="lines", line=dict(color=color, width=2),
-                hovertemplate="%{x|%b %Y}<br>%{y:.2%}<extra>%{fullData.name}</extra>" if percent else
-                "%{x|%b %Y}<br>%{y:,.2f}<extra>%{fullData.name}</extra>",
+                mode="lines", line=dict(color=color, width=2.3, dash=dash),
+                hovertemplate="%{y:.2%}" if percent else "%{y:,.2f}",
             )
+        style_chart(fig, height=292, legend=True)
+        fig.update_layout(hovermode="x unified")
         fig.update_yaxes(tickformat=".0%" if percent else ",.0f")
-        fig.update_layout(height=315, margin=dict(l=30, r=12, t=12, b=16), legend=dict(orientation="h"))
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", theme=None)
+        if percent:
+            with st.expander("Drawdown and recovery dates"):
+                for name, result in zip(NAMES, results):
+                    dd = result.drawdown
+                    if dd.peak is None:
+                        st.write(f"{name} had no drawdown.")
+                    else:
+                        end = f"recovered {dd.recovery}" if dd.recovery else "unrecovered at sample end"
+                        st.write(f"{name} · Peak {dd.peak} · Trough {dd.trough} · {end}")
 
 
 def render_diversification(assets, portfolios):
@@ -155,12 +161,12 @@ def render_diversification(assets, portfolios):
     corr = asset_correlations(assets)
     fig = go.Figure(go.Heatmap(
         z=corr.to_numpy(), x=corr.columns, y=corr.index, zmin=-1, zmax=1, zmid=0,
-        colorscale=[[0, "#4966AA"], [.5, "#F7F9FA"], [1, "#17685F"]],
+        colorscale=[[0, INDIGO], [.5, "#F7F9FA"], [1, TEAL]],
         texttemplate="%{z:.2f}", hovertemplate="%{x} and %{y}<br>r = %{z:.2f}<extra></extra>",
     ))
     fig.update_yaxes(autorange="reversed")
-    fig.update_layout(height=max(300, len(corr) * 32 + 125), margin=dict(l=15, r=12, t=12, b=12))
-    st.plotly_chart(fig, width="stretch")
+    style_chart(fig, height=max(300, len(corr) * 32 + 125))
+    st.plotly_chart(fig, width="stretch", theme=None)
     with st.expander("Correlation matrix as a table"):
         st.dataframe(corr.round(3), width="stretch")
         st.caption("Blank cells indicate that correlation was undefined, for example when an asset's return was constant.")
@@ -200,72 +206,84 @@ def render_stress(returns, synthetic):
 
 def render():
     st.title("Portfolio Risk Intelligence")
-    st.caption("Compare two hypothetical allocations on the same monthly return history.")
-    source = st.radio("Total-return data", ["Synthetic demo", "Import total-return CSV"], horizontal=True)
-    synthetic = source == "Synthetic demo"
-    if synthetic:
-        levels = demo_levels()
-        st.caption("Synthetic demo. The values and stress results are invented for illustration.")
-    else:
-        st.write("Use licensed, completed month-end total-return levels, with distributions reinvested and all assets in the same currency. Upload asset-level observations only.")
-        upload = st.file_uploader("Monthly total-return levels", type=["csv"])
-        provenance = st.text_input("Data provider and as-of date", placeholder="Provider name, YYYY-MM-DD")
-        if upload is None or not provenance.strip():
-            return
-        try:
-            levels = read_levels(upload.getvalue())
-        except ValueError as error:
-            st.error(str(error))
-            return
-        st.caption(f"Imported data · User-reported source and as-of date: {provenance.strip()}")
+    results_area = st.container(key="portfolio_overview")
+    research_finding = st.container(key="portfolio_finding")
+    with st.expander("Portfolio setup · data, allocations, dates, and risk-free rate"):
+        source = st.radio("Total-return data", ["Synthetic demo", "Import total-return CSV"], horizontal=True)
+        synthetic = source == "Synthetic demo"
+        if synthetic:
+            levels = demo_levels()
+        else:
+            st.write("Use licensed, completed month-end total-return levels with distributions reinvested and all assets in the same currency. Upload asset-level observations only.")
+            upload = st.file_uploader("Monthly total-return levels", type=["csv"])
+            provenance = st.text_input("Data provider and as-of date", placeholder="Provider name, YYYY-MM-DD")
+            if upload is None or not provenance.strip():
+                results_area.info("Add a total-return CSV and source in Portfolio setup to start the comparison.")
+                return
+            try:
+                levels = read_levels(upload.getvalue())
+            except ValueError as error:
+                results_area.error(str(error))
+                return
 
-    with st.expander("Portfolio allocations", expanded=not synthetic):
         assets = st.multiselect("Assets available to the portfolio builders", list(levels.columns), default=list(levels.columns[:3]))
         if not assets:
-            st.info("Choose at least one asset.")
+            results_area.info("Choose at least one asset in Portfolio setup.")
             return
         portfolios = build_weights(assets, source)
         if len(portfolios) != 2:
+            results_area.warning("Both allocations must total 100%. Adjust the weights in Portfolio setup.")
             return
-    allocation_summary = [
-        name + " · " + ", ".join(f"{asset} {weight:.2%}" for asset, weight in weights.items())
-        for name, weights in zip(NAMES, portfolios)
-    ]
-    st.caption("  |  ".join(allocation_summary))
-    holdings = list(dict.fromkeys(asset for weights in portfolios for asset in weights.index))
-    try:
-        coverage = common_returns(levels, holdings)
-    except ValueError as error:
-        st.warning(str(error))
-        return
+        holdings = list(dict.fromkeys(asset for weights in portfolios for asset in weights.index))
+        try:
+            coverage = common_returns(levels, holdings)
+        except ValueError as error:
+            results_area.warning(str(error))
+            return
 
-    available = coverage.returns
-    if coverage.unavailable_months or coverage.complete_months_outside_run:
-        st.warning(
-            f"Coverage exclusions: {coverage.unavailable_months} months lacked a complete shared return. "
-            f"{coverage.complete_months_outside_run} additional complete months were outside the longest contiguous run. "
-            "Both portfolios use only the same continuous sample."
-        )
+        available = coverage.returns
+        month_col, rate_col = st.columns([2, 1])
+        choices = list(available.index.astype(str))
+        start, end = month_col.select_slider("Portfolio analysis period", options=choices, value=(choices[0], choices[-1]))
+        risk_free = rate_col.number_input("Annual risk-free rate (%)", min_value=-99., max_value=100., value=0., step=.25)
 
-    month_col, rate_col = st.columns([2, 1])
-    choices = list(available.index.astype(str))
-    start, end = month_col.select_slider("Portfolio analysis period", options=choices, value=(choices[0], choices[-1]))
-    risk_free = rate_col.number_input("Annual risk-free rate (%)", min_value=-99., max_value=100., value=0., step=.25)
     sample = available.loc[start:end]
-    st.caption(
-        f"Shared contiguous coverage {choices[0]} to {choices[-1]} · Selected {start} to {end} · "
-        f"{len(sample)} monthly returns · Monthly rebalancing"
-    )
     if len(sample) < 2:
-        st.warning("Select at least two months for the risk calculations.")
+        results_area.warning("In Portfolio setup, select at least two months for the risk calculations.")
         return
 
     comparison = pd.DataFrame({name: portfolio_returns(sample, weights) for name, weights in zip(NAMES, portfolios)})
+    results = [performance(comparison[name], risk_free / 100) for name in NAMES]
+
+    with results_area:
+        label = "Synthetic demo" if synthetic else "Imported total-return data"
+        st.html(f'<span class="fpi-source">{label}</span>')
+        if not synthetic:
+            st.caption(f"User-reported source and as-of date: {provenance.strip()}")
+        st.caption(f"Shared analysis period {start} to {end} · {len(sample)} monthly returns")
+        if (start, end) != (choices[0], choices[-1]):
+            st.caption(f"Available shared coverage {choices[0]} to {choices[-1]}")
+        st.caption(f"Monthly rebalancing · Annual risk-free rate {risk_free:.2f}%")
+        if coverage.unavailable_months or coverage.complete_months_outside_run:
+            st.warning(
+                f"Coverage exclusions: {coverage.unavailable_months} months lacked a complete shared return. "
+                f"{coverage.complete_months_outside_run} additional complete months were outside the longest contiguous run."
+            )
+        st.subheader("Executive overview")
+        performance_table(results)
+
+    with research_finding:
+        st.subheader("Research Findings")
+        headline, detail = finding_text(results)
+        st.markdown(f"**{headline}** {detail}")
+        st.caption(
+            "These findings use invented observations. Returns are measured monthly." if synthetic else
+            "These findings describe the imported sample. Monthly data can miss deeper losses within a month."
+        )
+
     summary, risks, stress = st.tabs(["Comparison", "Diversification", "Stress testing"])
     with summary:
-        results = performance_table(comparison, risk_free / 100)
-        findings(results, portfolios, synthetic)
-        render_paths(comparison)
+        render_paths(comparison, results)
     with risks:
         render_diversification(sample, portfolios)
     with stress:
