@@ -50,6 +50,18 @@ STYLES = """
     font-size: .84rem;
     font-weight: 650;
   }
+  .fpi-download {
+    background: #fff;
+    color: #172A3D;
+    border: 1px solid #A7B9C8;
+    border-radius: .45rem;
+    padding: .48rem .75rem;
+    font: inherit;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .fpi-download:hover { background: #E4F1EF; }
+  .fpi-download:focus-visible { outline: 2px solid #146D61; outline-offset: 2px; }
   .st-key-portfolio_finding { border-left: 3px solid #146D61; padding-left: .9rem; }
   .st-key-portfolio_overview table {
     width: 100%;

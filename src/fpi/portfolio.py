@@ -92,7 +92,8 @@ def risk_shares(returns: pd.DataFrame, weights: pd.Series) -> pd.Series:
 
 def asset_correlations(returns: pd.DataFrame) -> pd.DataFrame:
     variable = returns.std(ddof=1) > VOLATILITY_TOLERANCE
-    return returns.where(variable, axis=1).corr()
+    # Correlate the variable columns and restore the rows and columns for constants.
+    return returns.loc[:, variable].corr().reindex(index=returns.columns, columns=returns.columns)
 
 
 def concentration(weights: pd.Series) -> tuple[float, float]:

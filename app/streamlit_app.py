@@ -1,4 +1,6 @@
+from base64 import b64encode
 from datetime import datetime
+from os import environ
 from zoneinfo import ZoneInfo
 
 import plotly.graph_objects as go
@@ -13,6 +15,8 @@ from fpi.statistics import format_coefficient, interpret, rolling_correlation, s
 
 st.set_page_config(page_title="Financial Pattern Intelligence", layout="wide")
 st.html(STYLES)
+
+public_demo = environ.get("FPI_PUBLIC_DEMO") == "1"
 
 METHOD = (
     "Monthly price return is the percentage change in the closing index level. "
@@ -76,20 +80,28 @@ with st.container(key="workspace_nav"):
         horizontal=True, label_visibility="collapsed",
     )
 if page == "Portfolio Risk Intelligence":
-    render_portfolio()
+    render_portfolio(public_demo=public_demo)
     st.stop()
 
 
 st.title("Market Research")
 overview = st.container(key="market_overview")
-with st.expander("Market setup · data source, yield, dates, and window"):
-    source = st.radio("Market data", ["Synthetic demo", "FRED historical data"], horizontal=True)
-    synthetic = source == "Synthetic demo"
+setup_label = "Market setup · yield, dates, and window" if public_demo else "Market setup · data source, yield, dates, and window"
+with st.expander(setup_label):
+    synthetic = public_demo or st.radio(
+        "Market data", ["Synthetic demo", "FRED historical data"], horizontal=True,
+    ) == "Synthetic demo"
     price_label = "Synthetic equity price return" if synthetic else "S&P 500 price return"
     yield_labels = {"DGS10": "Synthetic 10-year yield", "DGS2": "Synthetic 2-year yield"} if synthetic else SERIES
     treasury_col, window_col = st.columns(2)
-    series_id = treasury_col.selectbox("Yield series", ["DGS10", "DGS2"], format_func=yield_labels.get)
-    window = window_col.selectbox("Trailing window", [6, 12, 24, 36, 60], index=2, format_func=lambda n: f"{n} months")
+    if public_demo:
+        series_picker = treasury_col.radio
+        window_picker = window_col.radio
+    else:
+        series_picker = treasury_col.selectbox
+        window_picker = window_col.selectbox
+    series_id = series_picker("Yield series", ["DGS10", "DGS2"], format_func=yield_labels.get)
+    window = window_picker("Trailing window", [6, 12, 24, 36, 60], index=2, format_func=lambda n: f"{n} months")
 
     if synthetic:
         price_levels, yield_levels = synthetic_market_levels(series_id)
@@ -177,10 +189,17 @@ with findings, st.container(border=True):
     if latest and latest.end < selected.index[-1]:
         st.caption(f"The latest eligible window ends in {latest.end}. Later windows lacked complete pairs or variation in both series.")
     st.caption(limitations)
-    st.download_button(
-        "Download research summary", report, "fpi-research-summary.txt",
-        mime="text/plain", on_click="ignore",
-    )
+    if public_demo:
+        payload = b64encode(report.encode("utf-8")).decode("ascii")
+        st.html(
+            f'<button type="button" class="fpi-download" data-fpi-report="{payload}">'
+            "Download research summary</button>"
+        )
+    else:
+        st.download_button(
+            "Download research summary", report, "fpi-research-summary.txt",
+            mime="text/plain", on_click="ignore",
+        )
 
 with st.expander("Monthly market changes"):
     render_market_chart(selected, prior_dates, price_label, f"{yield_labels[series_id]} change")
