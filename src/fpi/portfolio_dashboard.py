@@ -79,14 +79,23 @@ def finding_text(results):
         lead = f"{name} had the shallower maximum drawdown."
         if shallow.recovery_months is not None and deep.recovery_months is not None:
             if shallow.recovery_months > deep.recovery_months:
-                lead = f"{name} fell less but took longer to recover."
+                lead = f"{name}'s deepest drawdown was shallower, but recovery from its own trough took longer."
             elif shallow.recovery_months < deep.recovery_months:
-                lead = f"{name} fell less and recovered faster."
+                lead = f"{name}'s deepest drawdown was shallower, and recovery from its own trough was faster."
+        recoveries = []
+        for portfolio_name, drawdown in ((name, shallow), (other, deep)):
+            if drawdown.trough is None:
+                recoveries.append(f"{portfolio_name} had no drawdown.")
+            elif drawdown.recovery is None:
+                recoveries.append(f"{portfolio_name} had not recovered from its {drawdown.trough} trough by the end of the sample.")
+            else:
+                recoveries.append(
+                    f"{portfolio_name} recovered from its {drawdown.trough} trough in {brief_recovery(drawdown)}."
+                )
         return (
             lead,
             f"Maximum drawdown was {shallow.depth:.2%} for {name} and {deep.depth:.2%} for {other}. "
-            f"Recovery from the trough: {name}, {brief_recovery(shallow).lower()}; "
-            f"{other}, {brief_recovery(deep).lower()}.",
+            + " ".join(recoveries),
         )
 
     first_vol, second_vol = [f"{result.volatility:.2%}" for result in results]
@@ -270,6 +279,11 @@ def render():
                 f"{coverage.complete_months_outside_run} additional complete months were outside the longest contiguous run."
             )
         st.subheader("Executive overview")
+        if len(sample) < 12:
+            st.warning(
+                "Short sample: With fewer than 12 monthly returns, annualized return and volatility "
+                "can be unstable and should not be used as long-term expectations."
+            )
         performance_table(results)
 
     with research_finding:

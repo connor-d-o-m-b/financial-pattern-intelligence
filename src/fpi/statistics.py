@@ -49,17 +49,18 @@ def format_coefficient(coefficient: float | None) -> str:
 def interpret(
     result: Correlation, scope: str, variables: str = "S&P 500 price returns and Treasury yield changes",
 ) -> str:
-    r = result.coefficient
-    if r is None:
+    if result.coefficient is None:
         return f"{scope}: Pearson correlation is unavailable. It requires at least three paired months and variation in both series."
-    if abs(r) < 0.10:
+    coefficient = format_coefficient(result.coefficient)
+    displayed = float(coefficient)
+    if abs(displayed) < 0.10:
         description = "showed little linear association"
-    elif r > 0:
+    elif displayed > 0:
         description = "tended to move in the same direction relative to their sample averages"
     else:
         description = "tended to move in opposite directions relative to their sample averages"
     return (
         f"{scope}: {variables} {description} "
-        f"(r = {format_coefficient(r)}, {result.count} paired months, "
+        f"(r = {coefficient}, {result.count} paired months, "
         f"{result.start} through {result.end})."
     )
