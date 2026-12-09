@@ -1,5 +1,7 @@
 # Milestone 1 methodology
 
+The default Market Research demo generates invented equity and yield levels locally. It uses the same alignment and correlation calculations as the optional FRED historical view. Charts, findings, and the exported summary identify the demo as synthetic.
+
 ## From daily observations to monthly pairs
 
 FRED supplies the S&P 500 closing index and the 2- and 10-year Treasury constant maturity yields. FRED's S&P 500 series has limited rolling daily coverage. The app derives the overlap from the observations it actually receives and displays the earliest and latest months with a valid pair of changes. FRED can update the available span.

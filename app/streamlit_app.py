@@ -6,7 +6,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from fpi.alignment import align_monthly
-from fpi.data import SERIES, DataError, fetch_fred
+from fpi.data import SERIES, DataError, fetch_fred, synthetic_market_levels
 from fpi.portfolio_dashboard import render as render_portfolio
 from fpi.statistics import format_coefficient, interpret, rolling_correlation, summarize
 
@@ -25,7 +25,7 @@ st.html("""
 """)
 
 METHOD = (
-    "Monthly price return is the percentage change in the S&P 500 closing index. "
+    "Monthly price return is the percentage change in the closing index level. "
     "It excludes dividends. Yield change is the difference in Treasury yields, in basis points. "
     "Each month uses the last available observation within seven calendar days of month-end for each series. "
     "Changes require consecutive calendar months. Rolling Pearson correlation requires a complete window."
@@ -43,11 +43,11 @@ def load_series(series_id):
     return fetch_fred(series_id)
 
 
-def render_market_chart(data, prior_dates, yield_label):
+def render_market_chart(data, prior_dates, price_label, yield_label):
     months = data.index.to_timestamp("M")
     chart = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.10)
     for row, (column, title, unit, color, dates) in enumerate([
-        ("price_return", "S&P 500 price return", "%", "#187B73", "price_date"),
+        ("price_return", price_label, "%", "#187B73", "price_date"),
         ("yield_change", yield_label, "bp", "#4966AA", "yield_date"),
     ], start=1):
         previous = prior_dates[dates].reindex(data.index)
@@ -93,24 +93,43 @@ if page == "Portfolio Risk Intelligence":
 
 
 st.title("Financial Pattern Intelligence")
-st.caption("S&P 500 price returns and Treasury yield changes · Monthly historical research")
+source = st.radio("Market data", ["Synthetic demo", "FRED historical data"], horizontal=True)
+synthetic = source == "Synthetic demo"
+if synthetic:
+    st.caption("Synthetic demo · Invented equity index levels and interest rates. Runs offline.")
+else:
+    st.caption("S&P 500 price returns and Treasury yield changes · Monthly historical research")
 
+price_label = "Synthetic equity price return" if synthetic else "S&P 500 price return"
+yield_labels = {"DGS10": "Synthetic 10-year yield", "DGS2": "Synthetic 2-year yield"} if synthetic else SERIES
 with st.container(border=True):
     treasury_col, range_col, window_col = st.columns([1, 2, 1])
-    series_id = treasury_col.selectbox("Treasury series", ["DGS10", "DGS2"], format_func=SERIES.get)
-try:
-    with st.spinner("Loading FRED observations…"):
-        prices, yields = load_series("SP500"), load_series(series_id)
-except DataError as error:
-    st.error(str(error))
-    st.button("Retry", on_click=load_series.clear)
-    st.stop()
+    series_id = treasury_col.selectbox("Yield series", ["DGS10", "DGS2"], format_func=yield_labels.get)
+
+if synthetic:
+    price_levels, yield_levels = synthetic_market_levels(series_id)
+    source_lines = ["Source: locally generated synthetic observations"]
+    limitations = "These calculations use invented observations for illustration. Correlation does not establish causation."
+else:
+    try:
+        with st.spinner("Loading FRED observations…"):
+            prices, yields = load_series("SP500"), load_series(series_id)
+    except DataError as error:
+        st.error(str(error))
+        st.button("Retry", on_click=load_series.clear)
+        st.stop()
+    price_levels, yield_levels = prices.values, yields.values
+    source_lines = [
+        f"{item.series_id} | {item.source_url} | retrieved {item.retrieved_at:%Y-%m-%d %H:%M UTC}"
+        for item in (prices, yields)
+    ]
+    limitations = LIMITS
 
 as_of = datetime.now(ZoneInfo("America/New_York")).date()
-monthly = align_monthly(prices.values, yields.values, as_of)
+monthly = align_monthly(price_levels, yield_levels, as_of)
 available = monthly.dropna(subset=["price_return", "yield_change"])
 if len(available) < 3:
-    st.warning("FRED supplied fewer than three paired months of changes. There is insufficient data for this analysis.")
+    st.warning("The selected source supplied fewer than three paired months of changes. There is insufficient data for this analysis.")
     st.stop()
 
 choices = list(monthly.loc[available.index[0]:available.index[-1]].index.astype(str))
@@ -130,25 +149,22 @@ if latest_end is not None:
 
 st.caption(
     f"Available paired changes: {available.index[0]} through {available.index[-1]} "
-    f"({len(available)} months). The earliest usable month depends on FRED coverage."
+    f"({len(available)} months)."
 )
 metrics = st.columns(3)
 metrics[0].metric("Paired months", summary.count, border=True)
 metrics[1].metric("Selected-period correlation", format_coefficient(summary.coefficient), border=True)
 metrics[2].metric("Latest rolling correlation", format_coefficient(latest.coefficient if latest else None), border=True)
 
-source_lines = [
-    f"{item.series_id} | {item.source_url} | retrieved {item.retrieved_at:%Y-%m-%d %H:%M UTC}"
-    for item in (prices, yields)
-]
-selected_text = interpret(summary, "Selected period")
-rolling_text = interpret(latest, "Latest eligible window") if latest else f"No eligible {window}-month correlation."
+variables = f"{price_label}s and {yield_labels[series_id]} changes"
+selected_text = interpret(summary, "Selected period", variables)
+rolling_text = interpret(latest, "Latest eligible window", variables) if latest else f"No eligible {window}-month correlation."
 report = "\n\n".join([
     "Financial Pattern Intelligence",
-    f"S&P 500 price returns and {SERIES[series_id]} changes",
+    variables,
     f"Selected calendar period {start} through {end} | {window}-month trailing window",
     f"Available paired changes {available.index[0]} through {available.index[-1]} | {len(available)} months",
-    selected_text, rolling_text, METHOD, LIMITS, *source_lines,
+    selected_text, rolling_text, METHOD, limitations, *source_lines,
 ])
 
 findings, charts = st.columns([1, 2], gap="large")
@@ -158,7 +174,7 @@ with findings, st.container(border=True):
     st.write(rolling_text)
     if latest and latest.end < selected.index[-1]:
         st.caption(f"The latest eligible window ends in {latest.end}. Later windows lacked complete pairs or variation in both series.")
-    st.caption(LIMITS)
+    st.caption(limitations)
     st.download_button(
         "Download research summary", report, "fpi-research-summary.txt",
         mime="text/plain", on_click="ignore",
@@ -171,11 +187,14 @@ with charts:
     else:
         render_correlation_chart(rolling, window)
     st.subheader("Monthly market changes")
-    render_market_chart(selected, prior_dates, f"{SERIES[series_id]} change")
+    render_market_chart(selected, prior_dates, price_label, f"{yield_labels[series_id]} change")
 
 st.subheader("Data and methodology")
-for item in (prices, yields):
-    st.markdown(f"[FRED {item.series_id}]({item.source_url}) · Retrieved {item.retrieved_at:%Y-%m-%d %H:%M UTC}")
+if synthetic:
+    st.caption(source_lines[0])
+else:
+    for item in (prices, yields):
+        st.markdown(f"[FRED {item.series_id}]({item.source_url}) · Retrieved {item.retrieved_at:%Y-%m-%d %H:%M UTC}")
 st.write(METHOD)
 with st.expander("How to read Pearson correlation"):
     st.write(

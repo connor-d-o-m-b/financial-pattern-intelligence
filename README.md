@@ -10,6 +10,10 @@ A Streamlit research dashboard for exploring how historical S&P 500 price return
 
 Analysts can compare whether equity returns and yield changes moved together over a chosen period and see whether that relationship changed across trailing windows. Use the export to document the question, data coverage, and settings in a research note. Results are historical and descriptive. They do not establish cause and effect, forecast returns, or provide investment recommendations.
 
+## Free to develop, run, and demonstrate
+
+Both workspaces open with locally generated synthetic data. After installing the free project dependencies, you can run and demonstrate the core workflows offline. No subscription, commercial data provider, paid hosting, or purchased API key is required. New data sources require a no-cost access and licensing review and explicit approval before integration. See the [no-cost data source review](docs/portfolio-data-provider-review.md).
+
 ## Run locally
 
 Use Python 3.11 or newer. Open a terminal in the repository root before running these commands.
@@ -21,11 +25,11 @@ python -m pip install -e ".[test]"
 python -m streamlit run app/streamlit_app.py
 ```
 
-On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. The dashboard needs internet access to retrieve FRED CSVs. No API key or client information is required. If FRED is temporarily unavailable, use **Retry**. The app caches successful responses for one hour and shows each retrieval time.
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Only the optional **FRED historical data** mode needs internet access. No API key or client information is required. If FRED is temporarily unavailable, use **Retry**. The app caches successful responses for one hour and shows each retrieval time.
 
 ## Sample analysis
 
-1. Select the 10-year Treasury yield and keep the default 24-month window.
+1. Start in **Synthetic demo** and keep the default 24-month window. For personal research with live inputs, choose **FRED historical data** and select the 10-year Treasury yield.
 2. Compare the selected-period correlation with the latest eligible rolling correlation. The findings panel shows the actual paired dates and number of observations used.
 3. Switch to the 2-year yield or change the window. Check how those choices change the values and the periods they describe.
 4. Hover over the charts to inspect the observation dates and each correlation window.
