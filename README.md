@@ -1,6 +1,6 @@
 # Financial Pattern Intelligence
 
-A Streamlit research dashboard for exploring how historical S&P 500 price returns and U.S. Treasury yield changes moved together. The first milestone covers monthly descriptive analysis using public FRED observations.
+A free Streamlit application for financial research. **Market Research** explores how monthly equity price returns and interest-rate changes moved together. **Portfolio Risk Intelligence** compares how two hypothetical allocations took risk over the same period.
 
 ![Financial Pattern Intelligence dashboard showing the date controls, research findings, and rolling correlation](docs/dashboard.png)
 
@@ -8,7 +8,11 @@ A Streamlit research dashboard for exploring how historical S&P 500 price return
 
 ## Investment research use
 
-Analysts can compare whether equity returns and yield changes moved together over a chosen period and see whether that relationship changed across trailing windows. Use the export to document the question, data coverage, and settings in a research note. Results are historical and descriptive. They do not establish cause and effect, forecast returns, or provide investment recommendations.
+Use Market Research to see whether the relationship between equity returns and rates changed across trailing windows, then export the methods, data coverage, and results for a research note. Use Portfolio Risk Intelligence to compare two proposed allocations and explain which holdings drove risk, how far each portfolio fell, and how long it took to recover. Results are historical and descriptive. They do not establish cause and effect, forecast returns, or provide investment recommendations.
+
+## Free to develop, run, and demonstrate
+
+Both workspaces open with locally generated synthetic data. After installing the free project dependencies, you can run and demonstrate the core workflows offline. No subscription, commercial data provider, paid hosting, or purchased API key is required. New data sources require a no-cost access and licensing review and explicit approval before integration. See the [no-cost data source review](docs/portfolio-data-provider-review.md).
 
 ## Run locally
 
@@ -21,17 +25,21 @@ python -m pip install -e ".[test]"
 python -m streamlit run app/streamlit_app.py
 ```
 
-On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. The dashboard needs internet access to retrieve FRED CSVs. No API key or client information is required. If FRED is temporarily unavailable, use **Retry**. The app caches successful responses for one hour and shows each retrieval time.
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Only the optional **FRED historical data** mode needs internet access. No API key or client information is required. If FRED is temporarily unavailable, use **Retry**. The app caches successful responses for one hour and shows each retrieval time.
 
 ## Sample analysis
 
-1. Select the 10-year Treasury yield and keep the default 24-month window.
+1. Start in **Synthetic demo** and keep the default 24-month window. For personal research with live inputs, choose **FRED historical data** and select the 10-year Treasury yield.
 2. Compare the selected-period correlation with the latest eligible rolling correlation. The findings panel shows the actual paired dates and number of observations used.
 3. Switch to the 2-year yield or change the window. Check how those choices change the values and the periods they describe.
 4. Hover over the charts to inspect the observation dates and each correlation window.
 5. Download the research summary to save the settings, results, sources, and limitations together.
 
 See the [calculation and data notes](docs/methodology.md) and [development roadmap](docs/roadmap.md).
+
+## Portfolio Risk Intelligence
+
+Select **Portfolio Risk Intelligence** at the top of the app. Start with the synthetic demo or import monthly, dividend-reinvested total-return levels that you have permission to use. Set two long-only allocations totaling 100% each. Weights reset at the prior month-end, and both portfolios use the same continuous return sample. The app reports any coverage exclusions. Compare return and risk, inspect concentration and risk contribution, and replay both over the same stress windows. The [portfolio methodology](docs/portfolio-methodology.md) documents the CSV format, data sourcing, rebalancing, and limitations. See the [data provider review](docs/portfolio-data-provider-review.md) for licensing and API options.
 
 ## Test locally
 

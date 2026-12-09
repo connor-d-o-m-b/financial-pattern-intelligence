@@ -57,3 +57,18 @@ def fetch_fred(series_id: str) -> Observations:
     except requests.RequestException as error:
         raise DataError(f"FRED could not supply {series_id}. Try again shortly.") from error
     return Observations(series_id, parse_fred_csv(response.text, series_id), datetime.now(timezone.utc))
+
+
+def synthetic_market_levels(yield_series: str) -> tuple[pd.Series, pd.Series]:
+    """Generate illustrative monthly observations without external access."""
+    dates = pd.date_range("2013-12-31", "2024-12-31", freq="ME")
+    rng = np.random.default_rng(2026)
+    equity_moves = rng.normal(0.006, 0.043, len(dates))
+    rate_noise = rng.normal(0.0, 0.11, len(dates))
+    relationship = np.linspace(-3, 3, len(dates))
+    if yield_series == "DGS2":
+        rate_noise *= 1.3
+        relationship *= -0.8
+    equity = pd.Series(100 * np.cumprod(1 + equity_moves), index=dates)
+    yields = pd.Series(4 + np.cumsum(relationship * equity_moves + rate_noise), index=dates)
+    return equity, yields

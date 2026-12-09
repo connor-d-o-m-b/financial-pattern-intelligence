@@ -46,7 +46,9 @@ def format_coefficient(coefficient: float | None) -> str:
     return f"{rounded:+.2f}" if rounded else "0.00"
 
 
-def interpret(result: Correlation, scope: str) -> str:
+def interpret(
+    result: Correlation, scope: str, variables: str = "S&P 500 price returns and Treasury yield changes",
+) -> str:
     r = result.coefficient
     if r is None:
         return f"{scope}: Pearson correlation is unavailable. It requires at least three paired months and variation in both series."
@@ -57,7 +59,7 @@ def interpret(result: Correlation, scope: str) -> str:
     else:
         description = "tended to move in opposite directions relative to their sample averages"
     return (
-        f"{scope}: S&P 500 price returns and Treasury yield changes {description} "
+        f"{scope}: {variables} {description} "
         f"(r = {format_coefficient(r)}, {result.count} paired months, "
         f"{result.start} through {result.end})."
     )

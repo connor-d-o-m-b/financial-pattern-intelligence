@@ -22,6 +22,7 @@ def test_dashboard_controls_and_findings(monkeypatch):
 
     monkeypatch.setattr(data, "fetch_fred", from_fixture)
     app = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py")).run()
+    next(widget for widget in app.radio if widget.label == "Market data").set_value("FRED historical data").run()
     assert not app.exception
     assert app.metric[0].value == "5"
     assert len(app.get("plotly_chart")) == 1
@@ -59,9 +60,31 @@ def test_dashboard_retries_after_source_failure(monkeypatch):
 
     monkeypatch.setattr(data, "fetch_fred", fail_once)
     app = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py")).run()
+    next(widget for widget in app.radio if widget.label == "Market data").set_value("FRED historical data").run()
     assert not app.exception
     assert "FRED could not supply SP500" in app.error[0].value
     app.button[0].click().run()
     assert not app.exception
     assert not app.error
     assert app.metric[0].value == "5"
+
+
+
+def test_both_workspaces_support_offline_demonstration(monkeypatch):
+    def deny_network(*args, **kwargs):
+        raise AssertionError("Offline demonstrations must not use FRED.")
+
+    monkeypatch.setattr(data.requests, "get", deny_network)
+    app = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py")).run()
+    assert not app.exception
+    assert len(app.get("plotly_chart")) == 2
+    assert len(app.get("download_button")) == 1
+    assert any("locally generated synthetic observations" in node.value for node in app.caption)
+    app.selectbox[0].set_value("DGS2").run()
+    assert not app.exception
+    assert any("Synthetic 2-year yield" in node.value for node in app.markdown)
+
+    next(widget for widget in app.radio if widget.label == "Workspace").set_value("Portfolio Risk Intelligence").run()
+    assert not app.exception
+    assert len(app.get("plotly_chart")) == 3
+    assert any("findings use invented observations" in node.value for node in app.caption)
