@@ -1,0 +1,60 @@
+from base64 import b64decode
+import json
+import re
+from pathlib import Path
+import subprocess
+import sys
+
+from streamlit.testing.v1 import AppTest
+
+from fpi import data
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_pages_artifact_uses_current_python_sources(tmp_path):
+    subprocess.run(
+        [sys.executable, str(ROOT / "public/build.py"), str(tmp_path)],
+        check=True,
+    )
+
+    assert {path.name for path in tmp_path.iterdir()} == {
+        "index.html", "app.json", ".nojekyll", "LICENSE",
+    }
+    index = (tmp_path / "index.html").read_text()
+    assert 'FPI_PUBLIC_DEMO: "1"' in index
+    assert 'fetch("./app.json")' in index
+    files = json.loads((tmp_path / "app.json").read_text())
+    assert files["streamlit_app.py"] == (ROOT / "app/streamlit_app.py").read_text()
+    assert set(files) == {
+        "streamlit_app.py",
+        ".streamlit/config.toml",
+        *(f"fpi/{path.name}" for path in (ROOT / "src/fpi").glob("*.py")),
+    }
+    for name in files:
+        if name.startswith("fpi/"):
+            assert files[name] == (ROOT / "src" / name).read_text()
+
+
+def test_public_demo_only_exposes_synthetic_workflows(monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Public demo attempted to retrieve live market data")
+
+    monkeypatch.setenv("FPI_PUBLIC_DEMO", "1")
+    monkeypatch.setattr(data, "fetch_fred", forbidden)
+    app = AppTest.from_file(str(ROOT / "app/streamlit_app.py")).run()
+    assert not app.exception
+    assert [r.label for r in app.radio] == ["Workspace", "Yield series", "Trailing window"]
+    assert [metric.value for metric in app.metric] == ["132", "+0.17", "+0.84"]
+    buttons = [node.value for node in app.get("html") if "data-fpi-report" in node.value]
+    report = b64decode(re.search('data-fpi-report="([^"]+)"', buttons[0])[1]).decode()
+    assert "locally generated synthetic observations" in report
+    assert "r = +0.84" in report
+    assert not app.get("download_button")
+
+    app.radio[0].set_value("Portfolio Risk Intelligence").run()
+    assert not app.exception
+    assert [r.label for r in app.radio] == ["Workspace"]
+    assert not app.get("file_uploader")
+    assert len(app.get("plotly_chart")) == 3
+    assert app.table[0].value.loc["Maximum drawdown"].tolist() == ["-17.38%", "-8.80%"]

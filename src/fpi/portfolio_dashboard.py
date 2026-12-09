@@ -213,12 +213,17 @@ def render_stress(returns, synthetic):
     st.caption("Scenario drawdowns start from the value immediately before the first scenario month. Preset windows are measured only when fully covered by the selected analysis period.")
 
 
-def render():
+def render(*, public_demo=False):
     st.title("Portfolio Risk Intelligence")
     results_area = st.container(key="portfolio_overview")
     research_finding = st.container(key="portfolio_finding")
-    with st.expander("Portfolio setup · data, allocations, dates, and risk-free rate"):
-        source = st.radio("Total-return data", ["Synthetic demo", "Import total-return CSV"], horizontal=True)
+    setup_label = "Portfolio setup · allocations, dates, and risk-free rate" if public_demo else (
+        "Portfolio setup · data, allocations, dates, and risk-free rate"
+    )
+    with st.expander(setup_label):
+        source = "Synthetic demo" if public_demo else st.radio(
+            "Total-return data", ["Synthetic demo", "Import total-return CSV"], horizontal=True,
+        )
         synthetic = source == "Synthetic demo"
         if synthetic:
             levels = demo_levels()

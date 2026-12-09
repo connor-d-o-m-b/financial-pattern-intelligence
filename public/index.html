@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Explore market correlations and compare two hypothetical portfolios using synthetic data.">
+    <title>Financial Pattern Intelligence</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.css">
+    <style>
+      body { margin: 0; color: #172a3d; background: #f5f8fa; font: 1rem/1.5 system-ui, sans-serif; }
+      .startup { max-width: 42rem; margin: 3rem auto; padding: 0 1rem; }
+      .startup h1 { font-size: clamp(1.5rem, 4vw, 2rem); margin-bottom: .5rem; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <section class="startup">
+        <h1>Financial Pattern Intelligence</h1>
+        <p id="startup-status" role="status">Loading the synthetic research demo. The first visit downloads the Python runtime.</p>
+        <noscript><p>Enable JavaScript to run the Python dashboards in your browser.</p></noscript>
+      </section>
+    </div>
+    <script type="module">
+      const root = document.getElementById("app");
+      const fallback = root.firstElementChild;
+      root.addEventListener("click", (event) => {
+        const button = event.composedPath().find(
+          (element) => element instanceof HTMLButtonElement && element.dataset.fpiReport,
+        );
+        if (!button) return;
+
+        const bytes = Uint8Array.from(atob(button.dataset.fpiReport), (character) => character.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bytes], { type: "text/plain;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "fpi-research-summary.txt";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      try {
+        const [{ mount }, response] = await Promise.all([
+          import("https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.js"),
+          fetch("./app.json"),
+        ]);
+        if (!response.ok) throw new Error("Could not retrieve the application files.");
+        mount({
+          entrypoint: "streamlit_app.py",
+          files: await response.json(),
+          env: { FPI_PUBLIC_DEMO: "1" },
+          requirements: ["pandas", "requests", "plotly==6.9.0", "tzdata"],
+        }, root);
+      } catch (error) {
+        fallback.querySelector("#startup-status").textContent =
+          "The demo could not start. Check your internet connection and reload.";
+        root.replaceChildren(fallback);
+        console.error(error);
+      }
+    </script>
+  </body>
+</html>
