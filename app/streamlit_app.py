@@ -1,0 +1,176 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import plotly.graph_objects as go
+import streamlit as st
+from plotly.subplots import make_subplots
+
+from fpi.alignment import align_monthly
+from fpi.data import SERIES, DataError, fetch_fred
+from fpi.statistics import format_coefficient, interpret, rolling_correlation, summarize
+
+st.set_page_config(page_title="Financial Pattern Intelligence", layout="wide")
+st.html("""
+<style>
+  .block-container { max-width: 88rem; padding-top: 4.25rem; }
+  h1 { font-size: clamp(1.85rem, 3.4vw, 2.75rem) !important; letter-spacing: -0.035em; }
+  [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
+  [data-testid="stMetric"] { background: #fff; }
+  @media (max-width: 640px) {
+    .block-container { padding-top: 3.25rem; }
+    [data-testid="stMetricValue"] { font-size: 1.65rem; }
+  }
+</style>
+""")
+
+METHOD = (
+    "Monthly price return is the percentage change in the S&P 500 closing index. "
+    "It excludes dividends. Yield change is the difference in Treasury yields, in basis points. "
+    "Each month uses the last available observation within seven calendar days of month-end for each series. "
+    "Changes require consecutive calendar months. Rolling Pearson correlation requires a complete window."
+)
+LIMITS = (
+    "Correlation does not establish causation. These are descriptive historical results. "
+    "Adjacent rolling windows overlap. FRED's CSV contains the latest available history, "
+    "with observation dates rather than point-in-time release timestamps. "
+    "Use these results for retrospective research."
+)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_series(series_id):
+    return fetch_fred(series_id)
+
+
+def render_market_chart(data, prior_dates, yield_label):
+    months = data.index.to_timestamp("M")
+    chart = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.10)
+    for row, (column, title, unit, color, dates) in enumerate([
+        ("price_return", "S&P 500 price return", "%", "#187B73", "price_date"),
+        ("yield_change", yield_label, "bp", "#4966AA", "yield_date"),
+    ], start=1):
+        previous = prior_dates[dates].reindex(data.index)
+        chart.add_trace(go.Bar(
+            x=months, y=data[column], name=title, marker_color=color,
+            customdata=list(zip(data[dates].dt.strftime("%Y-%m-%d").fillna(""),
+                                previous.dt.strftime("%Y-%m-%d").fillna(""))),
+            hovertemplate="%{x|%b %Y}<br>%{y:.2f} " + unit
+            + "<br>Observations %{customdata[1]} to %{customdata[0]}<extra>%{fullData.name}</extra>",
+        ), row=row, col=1)
+        chart.update_yaxes(title_text=unit, row=row, col=1, zeroline=True)
+    chart.update_layout(height=365, margin=dict(l=48, r=12, t=12, b=35), hovermode="x",
+                        legend=dict(orientation="h", y=-0.15),
+                        paper_bgcolor="#F3F6F8", plot_bgcolor="#FFFFFF")
+    st.plotly_chart(chart, width="stretch")
+
+
+def render_correlation_chart(rolling, window):
+    ends = rolling.index
+    starts = (ends - window + 1).astype(str)
+    chart = go.Figure(go.Scatter(
+        x=ends.to_timestamp("M"), y=rolling, customdata=starts, connectgaps=False,
+        mode="lines+markers", line=dict(color="#187B73", width=2),
+        marker=dict(size=4),
+        hovertemplate="%{customdata} through %{x|%Y-%m}<br>r = %{y:+.2f}<extra></extra>",
+    ))
+    chart.add_hline(y=0, line_dash="dot", line_color="#8792A5")
+    chart.update_yaxes(title_text="Pearson r", range=[-1.05, 1.05], dtick=0.5)
+    chart.update_layout(
+        height=315, margin=dict(l=50, r=12, t=12, b=36),
+        paper_bgcolor="#F3F6F8", plot_bgcolor="#FFFFFF",
+    )
+    st.plotly_chart(chart, width="stretch")
+
+
+st.title("Financial Pattern Intelligence")
+st.caption("S&P 500 price returns and Treasury yield changes · Monthly historical research")
+
+with st.container(border=True):
+    treasury_col, range_col, window_col = st.columns([1, 2, 1])
+    series_id = treasury_col.selectbox("Treasury series", ["DGS10", "DGS2"], format_func=SERIES.get)
+try:
+    with st.spinner("Loading FRED observations…"):
+        prices, yields = load_series("SP500"), load_series(series_id)
+except DataError as error:
+    st.error(str(error))
+    st.button("Retry", on_click=load_series.clear)
+    st.stop()
+
+as_of = datetime.now(ZoneInfo("America/New_York")).date()
+monthly = align_monthly(prices.values, yields.values, as_of)
+available = monthly.dropna(subset=["price_return", "yield_change"])
+if len(available) < 3:
+    st.warning("FRED supplied fewer than three paired months of changes. There is insufficient data for this analysis.")
+    st.stop()
+
+choices = list(monthly.loc[available.index[0]:available.index[-1]].index.astype(str))
+with range_col:
+    start, end = st.select_slider("Analysis period", options=choices, value=(choices[0], choices[-1]))
+with window_col:
+    window = st.selectbox("Trailing window", [6, 12, 24, 36, 60], index=2, format_func=lambda n: f"{n} months")
+
+selected = monthly.loc[start:end].copy()
+prior_dates = monthly[["price_date", "yield_date"]].shift()
+summary = summarize(selected)
+rolling = rolling_correlation(selected, window)
+latest_end = rolling.last_valid_index()
+latest = None
+if latest_end is not None:
+    latest = summarize(selected.loc[latest_end - window + 1:latest_end])
+
+st.caption(
+    f"Available paired changes: {available.index[0]} through {available.index[-1]} "
+    f"({len(available)} months). The earliest usable month depends on FRED coverage."
+)
+metrics = st.columns(3)
+metrics[0].metric("Paired months", summary.count, border=True)
+metrics[1].metric("Selected-period correlation", format_coefficient(summary.coefficient), border=True)
+metrics[2].metric("Latest rolling correlation", format_coefficient(latest.coefficient if latest else None), border=True)
+
+source_lines = [
+    f"{item.series_id} | {item.source_url} | retrieved {item.retrieved_at:%Y-%m-%d %H:%M UTC}"
+    for item in (prices, yields)
+]
+selected_text = interpret(summary, "Selected period")
+rolling_text = interpret(latest, "Latest eligible window") if latest else f"No eligible {window}-month correlation."
+report = "\n\n".join([
+    "Financial Pattern Intelligence",
+    f"S&P 500 price returns and {SERIES[series_id]} changes",
+    f"Selected calendar period {start} through {end} | {window}-month trailing window",
+    f"Available paired changes {available.index[0]} through {available.index[-1]} | {len(available)} months",
+    selected_text, rolling_text, METHOD, LIMITS, *source_lines,
+])
+
+findings, charts = st.columns([1, 2], gap="large")
+with findings, st.container(border=True):
+    st.subheader("Research Findings")
+    st.write(selected_text)
+    st.write(rolling_text)
+    if latest and latest.end < selected.index[-1]:
+        st.caption(f"The latest eligible window ends in {latest.end}. Later windows lacked complete pairs or variation in both series.")
+    st.caption(LIMITS)
+    st.download_button(
+        "Download research summary", report, "fpi-research-summary.txt",
+        mime="text/plain", on_click="ignore",
+    )
+
+with charts:
+    st.subheader("Rolling correlation")
+    if latest is None:
+        st.info(f"No eligible {window}-month window in the selected period. A window requires consecutive paired months and variation in both series.")
+    else:
+        render_correlation_chart(rolling, window)
+    st.subheader("Monthly market changes")
+    render_market_chart(selected, prior_dates, f"{SERIES[series_id]} change")
+
+st.subheader("Data and methodology")
+for item in (prices, yields):
+    st.markdown(f"[FRED {item.series_id}]({item.source_url}) · Retrieved {item.retrieved_at:%Y-%m-%d %H:%M UTC}")
+st.write(METHOD)
+with st.expander("How to read Pearson correlation"):
+    st.write(
+        "Pearson r measures how closely two series vary together along a straight line. "
+        "It divides their covariance by the product of their standard deviations, so percent returns "
+        "and basis-point changes can be compared on the same −1 to +1 scale. "
+        "A value near zero can still be consistent with a nonlinear relationship."
+    )

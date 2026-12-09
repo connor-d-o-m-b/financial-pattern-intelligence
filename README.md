@@ -1,0 +1,60 @@
+# Financial Pattern Intelligence
+
+A Streamlit research dashboard for exploring how historical S&P 500 price returns and U.S. Treasury yield changes moved together. The first milestone covers monthly descriptive analysis using public FRED observations.
+
+![Financial Pattern Intelligence dashboard showing the date controls, research findings, and rolling correlation](docs/dashboard.png)
+
+*The screenshot uses synthetic observations to illustrate the interface.*
+
+## Investment research use
+
+Analysts can compare whether equity returns and yield changes moved together over a chosen period and see whether that relationship changed across trailing windows. Use the export to document the question, data coverage, and settings in a research note. Results are historical and descriptive. They do not establish cause and effect, forecast returns, or provide investment recommendations.
+
+## Run locally
+
+Use Python 3.11 or newer. Open a terminal in the repository root before running these commands.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[test]"
+python -m streamlit run app/streamlit_app.py
+```
+
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. The dashboard needs internet access to retrieve FRED CSVs. No API key or client information is required. If FRED is temporarily unavailable, use **Retry**. The app caches successful responses for one hour and shows each retrieval time.
+
+## Sample analysis
+
+1. Select the 10-year Treasury yield and keep the default 24-month window.
+2. Compare the selected-period correlation with the latest eligible rolling correlation. The findings panel shows the actual paired dates and number of observations used.
+3. Switch to the 2-year yield or change the window. Check how those choices change the values and the periods they describe.
+4. Hover over the charts to inspect the observation dates and each correlation window.
+5. Download the research summary to save the settings, results, sources, and limitations together.
+
+See the [calculation and data notes](docs/methodology.md) and [development roadmap](docs/roadmap.md).
+
+## Test locally
+
+```sh
+python -m pytest -q
+```
+
+Tests use small synthetic CSV fixtures and a hand-calculated Pearson example. They cover alignment, missing observations, malformed responses, timeouts, and dashboard interactions. GitHub Actions runs the suite without a live FRED connection.
+
+## Project structure
+
+| Path | Purpose |
+|---|---|
+| `src/fpi/data.py` | FRED retrieval, validation, and provenance |
+| `src/fpi/alignment.py` | Month-end sampling and monthly changes |
+| `src/fpi/statistics.py` | Pearson summaries, trailing windows, and findings |
+| `app/` | Streamlit and Plotly presentation |
+| `tests/` | Fixture-based calculation and dashboard tests |
+| `docs/` | Methodology and roadmap |
+
+## License and data rights
+
+The [MIT License](LICENSE) covers the application code. The included test fixtures and demo image use synthetic observations. The dashboard retrieves source observations at runtime for local research.
+
+- FRED lists the S&P 500 series as copyrighted with pre-approval required. Review the provider terms and obtain permission for uses beyond personal use, including reproduction or redistribution. [FRED SP500 series notes](https://fred.stlouisfed.org/series/SP500) · [FRED terms](https://fred.stlouisfed.org/legal/)
+- FRED labels the two Treasury series public domain with citation requested. Cite the Board of Governors of the Federal Reserve System and FRED when using these observations. [FRED DGS2](https://fred.stlouisfed.org/series/DGS2) · [FRED DGS10](https://fred.stlouisfed.org/series/DGS10)
