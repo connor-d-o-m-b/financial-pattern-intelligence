@@ -1,13 +1,23 @@
 """Monthly total-return levels and their common coverage."""
 
 import csv
+from dataclasses import dataclass
+from datetime import date, datetime
 from io import StringIO
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 
 
-def read_levels(payload: bytes) -> pd.DataFrame:
+@dataclass(frozen=True)
+class ReturnCoverage:
+    returns: pd.DataFrame
+    unavailable_months: int
+    complete_months_outside_run: int
+
+
+def read_levels(payload: bytes, *, as_of: date | None = None) -> pd.DataFrame:
     """Read calendar month labels and provider-adjusted, positive index levels."""
     try:
         rows = csv.reader(StringIO(payload.decode("utf-8-sig")), strict=True)
@@ -25,30 +35,37 @@ def read_levels(payload: bytes) -> pd.DataFrame:
     months = pd.PeriodIndex(frame.pop("month"), freq="M", name="month")
     if months.has_duplicates:
         raise ValueError("Use one row per calendar month.")
+    current_month = pd.Period(as_of or datetime.now(ZoneInfo("America/New_York")).date(), freq="M")
+    if (months >= current_month).any():
+        raise ValueError("Remove the current and future months. The analysis uses completed calendar months only.")
+    blank = frame.apply(lambda column: column.str.strip().eq(""))
     try:
-        levels = frame.replace(r"^\s*$", np.nan, regex=True).astype(float)
+        levels = frame.mask(blank).astype(float)
     except ValueError as error:
         raise ValueError("Asset levels must be numbers or blank.") from error
-    invalid = (~np.isfinite(levels) | (levels <= 0)) & levels.notna()
+    invalid = (~np.isfinite(levels) | (levels <= 0)) & ~blank
     if invalid.any().any():
         raise ValueError("Asset levels must be positive and finite.")
     levels.index = months
     return levels.sort_index()
 
 
-def common_returns(levels: pd.DataFrame, assets: list[str]) -> pd.DataFrame:
+def common_returns(levels: pd.DataFrame, assets: list[str]) -> ReturnCoverage:
     """Use the longest contiguous block of complete returns, favoring recent ties."""
     selected = levels[assets]
     calendar = pd.period_range(selected.index.min(), selected.index.max(), freq="M")
-    returns = selected.reindex(calendar).pct_change(fill_method=None)
-    complete = returns.loc[np.isfinite(returns).all(axis=1)]
+    returns = selected.reindex(calendar).pct_change(fill_method=None).iloc[1:]
+    invalid = (~np.isfinite(returns) | (returns <= -1)) & returns.notna()
+    if invalid.any().any():
+        raise ValueError("Some levels produce returns outside supported numeric precision. Check the input levels.")
+    complete = returns.dropna()
     if complete.empty:
         raise ValueError("The holdings have no shared consecutive monthly levels.")
     blocks = list(complete.groupby(complete.index.asi8 - np.arange(len(complete))))
     _, longest = max(blocks, key=lambda item: (len(item[1]), item[1].index[-1]))
     if len(longest) < 2:
         raise ValueError("The holdings need at least two consecutive shared monthly returns.")
-    return longest
+    return ReturnCoverage(longest, len(returns) - len(complete), len(complete) - len(longest))
 
 
 def demo_levels() -> pd.DataFrame:

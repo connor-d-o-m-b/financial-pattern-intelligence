@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from fpi.portfolio import (
-    allocation, concentration, drawdown_path, growth, performance, portfolio_returns,
+    allocation, asset_correlations, concentration, drawdown_path, growth, performance, portfolio_returns,
     risk_shares, stress_result,
 )
 from fpi.portfolio_data import common_returns, demo_levels, read_levels
@@ -57,7 +57,7 @@ def performance_table(returns, risk_free):
             f"{result.volatility:.2%}",
             f"{result.sharpe:.2f}" if result.sharpe is not None else "Unavailable",
             f"{result.drawdown.depth:.2%}",
-            recovery_label(result.drawdown),
+            recovery_label(result.drawdown).split(" · ", 1)[0],
         ]
         for name, result in zip(NAMES, results)
     }
@@ -65,11 +65,22 @@ def performance_table(returns, risk_free):
         "Annualized return", "Annualized volatility", "Sharpe ratio",
         "Maximum drawdown", "Recovery from trough",
     ])
-    st.dataframe(frame, width="stretch")
+    st.dataframe(
+        frame, width="stretch",
+        column_config={name: st.column_config.TextColumn(width=100) for name in NAMES},
+    )
+    with st.expander("Drawdown and recovery dates"):
+        for name, result in zip(NAMES, results):
+            dd = result.drawdown
+            if dd.peak is None:
+                st.write(f"{name} had no drawdown.")
+            else:
+                end = f"recovered {dd.recovery}" if dd.recovery else "unrecovered at sample end"
+                st.write(f"{name} · Peak {dd.peak} · Trough {dd.trough} · {end}")
     return results
 
 
-def findings(results, weights):
+def findings(results, weights, synthetic):
     st.subheader("Research Findings")
     for i, (name, result, allocation_weights) in enumerate(zip(NAMES, results, weights)):
         other = results[1 - i]
@@ -89,11 +100,16 @@ def findings(results, weights):
                 f"{name} had the deeper peak-to-trough decline ({result.drawdown.depth:.2%}). "
                 f"Recovery from its trough: {recovery_label(result.drawdown).lower()}."
             )
-    st.caption("These comparisons describe the selected sample. Historical results do not predict future performance.")
+    if results[0].volatility == results[1].volatility and results[0].drawdown.depth == results[1].drawdown.depth:
+        st.write("The two portfolios had the same measured volatility and maximum drawdown.")
+    st.caption(
+        "These findings use invented observations." if synthetic else
+        "These findings describe the imported observations. Historical results do not predict future performance."
+    )
 
 
 def render_paths(returns):
-    for title, percent in (("Growth of $100", False), ("Drawdown from prior peak", True)):
+    for title, percent in (("Growth index (starts at 100)", False), ("Drawdown from prior peak", True)):
         st.subheader(title)
         fig = go.Figure()
         for name, color in zip(NAMES, COLORS):
@@ -103,9 +119,9 @@ def render_paths(returns):
                 x=values.index.to_timestamp("M"), y=values, name=name,
                 mode="lines", line=dict(color=color, width=2),
                 hovertemplate="%{x|%b %Y}<br>%{y:.2%}<extra>%{fullData.name}</extra>" if percent else
-                "%{x|%b %Y}<br>$%{y:,.2f}<extra>%{fullData.name}</extra>",
+                "%{x|%b %Y}<br>%{y:,.2f}<extra>%{fullData.name}</extra>",
             )
-        fig.update_yaxes(tickformat=".0%" if percent else "$,.0f")
+        fig.update_yaxes(tickformat=".0%" if percent else ",.0f")
         fig.update_layout(height=315, margin=dict(l=30, r=12, t=12, b=16), legend=dict(orientation="h"))
         st.plotly_chart(fig, width="stretch")
 
@@ -136,7 +152,7 @@ def render_diversification(assets, portfolios):
         st.caption("A negative share indicates the holding reduced variance in this sample. Portfolio variance near zero makes shares unavailable.")
 
     st.markdown("**Asset return correlations**")
-    corr = assets.corr()
+    corr = asset_correlations(assets)
     fig = go.Figure(go.Heatmap(
         z=corr.to_numpy(), x=corr.columns, y=corr.index, zmin=-1, zmax=1, zmid=0,
         colorscale=[[0, "#4966AA"], [.5, "#F7F9FA"], [1, "#17685F"]],
@@ -162,16 +178,23 @@ def render_stress(returns, synthetic):
     )
     options = list(returns.index.astype(str))
     start, end = st.select_slider("Custom stress period", options=options, value=(options[0], options[min(5, len(options) - 1)]))
-    rows = []
     for label, first, last in (*windows, ("Custom period", start, end)):
-        row = {"Scenario": label, "Months": f"{first} to {last}"}
+        st.markdown(f"**{label}** · {first} to {last}")
+        comparison = {}
+        start_month, end_month = pd.Period(first, "M"), pd.Period(last, "M")
         for name in NAMES:
-            assessment = stress_result(returns[name], pd.Period(first, "M"), pd.Period(last, "M"))
-            total, dd = assessment if assessment else (None, None)
-            row[f"{name} return"] = f"{total:.2%}" if dd else "Outside coverage"
-            row[f"{name} drawdown"] = f"{dd.depth:.2%}" if dd else "Outside coverage"
-        rows.append(row)
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+            assessment = stress_result(returns[name], start_month, end_month)
+            if assessment is not None:
+                total, dd = assessment
+                comparison[name] = [f"{total:.2%}", f"{dd.depth:.2%}"]
+        if len(comparison) < len(NAMES):
+            st.caption("Outside shared coverage.")
+            continue
+        st.dataframe(
+            pd.DataFrame(comparison, index=["Cumulative return", "Maximum drawdown"]),
+            width="stretch",
+            column_config={name: st.column_config.TextColumn(width=100) for name in NAMES},
+        )
     st.caption("Scenario drawdowns start from the value immediately before the first scenario month. Preset windows are measured only when fully covered by the selected analysis period.")
 
 
@@ -194,7 +217,7 @@ def render():
         except ValueError as error:
             st.error(str(error))
             return
-        st.caption(f"User-supplied source: {provenance.strip()}")
+        st.caption(f"Imported data · User-reported source and as-of date: {provenance.strip()}")
 
     with st.expander("Portfolio allocations", expanded=not synthetic):
         assets = st.multiselect("Assets available to the portfolio builders", list(levels.columns), default=list(levels.columns[:3]))
@@ -211,10 +234,18 @@ def render():
     st.caption("  |  ".join(allocation_summary))
     holdings = list(dict.fromkeys(asset for weights in portfolios for asset in weights.index))
     try:
-        available = common_returns(levels, holdings)
+        coverage = common_returns(levels, holdings)
     except ValueError as error:
         st.warning(str(error))
         return
+
+    available = coverage.returns
+    if coverage.unavailable_months or coverage.complete_months_outside_run:
+        st.warning(
+            f"Coverage exclusions: {coverage.unavailable_months} months lacked a complete shared return. "
+            f"{coverage.complete_months_outside_run} additional complete months were outside the longest contiguous run. "
+            "Both portfolios use only the same continuous sample."
+        )
 
     month_col, rate_col = st.columns([2, 1])
     choices = list(available.index.astype(str))
@@ -233,7 +264,7 @@ def render():
     summary, risks, stress = st.tabs(["Comparison", "Diversification", "Stress testing"])
     with summary:
         results = performance_table(comparison, risk_free / 100)
-        findings(results, portfolios)
+        findings(results, portfolios, synthetic)
         render_paths(comparison)
     with risks:
         render_diversification(sample, portfolios)
@@ -241,7 +272,7 @@ def render():
         render_stress(comparison, synthetic)
     with st.expander("Data and calculation assumptions"):
         st.write(
-            "Returns are changes in total-return levels. Weights reset at the beginning of each month. "
+            "Returns are changes in total-return levels. Target weights reset at the prior month-end, before the next month’s return. "
             "Trading costs, taxes, fees outside the source series, and cash flows are excluded. "
             "Volatility and Sharpe use sample monthly standard deviation and square-root-of-12 scaling. "
             "Sharpe uses a constant effective annual risk-free rate converted to a monthly rate. "

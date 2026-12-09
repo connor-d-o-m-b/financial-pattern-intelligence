@@ -5,6 +5,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+VOLATILITY_TOLERANCE = 1e-14
+
 
 @dataclass(frozen=True)
 class Drawdown:
@@ -65,8 +67,9 @@ def max_drawdown(wealth: pd.Series) -> Drawdown:
 def performance(returns: pd.Series, risk_free_annual: float) -> Performance:
     monthly_rf = (1 + risk_free_annual) ** (1 / 12) - 1
     wealth = growth(returns)
-    monthly_vol = returns.std(ddof=1)
-    sharpe = (returns.mean() - monthly_rf) / monthly_vol * np.sqrt(12) if monthly_vol > 1e-14 else None
+    measured_vol = returns.std(ddof=1)
+    monthly_vol = measured_vol if measured_vol > VOLATILITY_TOLERANCE else 0.0
+    sharpe = (returns.mean() - monthly_rf) / monthly_vol * np.sqrt(12) if monthly_vol else None
     return Performance(
         float(wealth.iloc[-1] ** (12 / len(returns)) - 1),
         float(monthly_vol * np.sqrt(12)),
@@ -76,10 +79,20 @@ def performance(returns: pd.Series, risk_free_annual: float) -> Performance:
 
 
 def risk_shares(returns: pd.DataFrame, weights: pd.Series) -> pd.Series:
-    covariance = returns[weights.index].cov()
-    contributions = weights * (covariance @ weights)
-    variance = contributions.sum()
-    return contributions / variance if variance > 1e-28 else contributions * float("nan")
+    held = returns[weights.index]
+    centered = held - held.mean()
+    portfolio_deviation = centered @ weights
+    # Compute the denominator from the portfolio directly. Summing signed asset
+    # contributions can lose precision when holdings nearly offset each other.
+    variance_sum = portfolio_deviation @ portfolio_deviation
+    if variance_sum <= (len(held) - 1) * VOLATILITY_TOLERANCE ** 2:
+        return pd.Series(float("nan"), index=weights.index)
+    return weights * (centered.T @ portfolio_deviation) / variance_sum
+
+
+def asset_correlations(returns: pd.DataFrame) -> pd.DataFrame:
+    variable = returns.std(ddof=1) > VOLATILITY_TOLERANCE
+    return returns.where(variable, axis=1).corr()
 
 
 def concentration(weights: pd.Series) -> tuple[float, float]:
@@ -89,7 +102,7 @@ def concentration(weights: pd.Series) -> tuple[float, float]:
 
 def stress_result(returns: pd.Series, start: pd.Period, end: pd.Period) -> tuple[float, Drawdown] | None:
     period = returns.loc[start:end]
-    if start > end or len(period) != end.ordinal - start.ordinal + 1:
+    if start > end or not period.index.equals(pd.period_range(start, end, freq="M")) or not np.isfinite(period).all():
         return None
     wealth = growth(period)
     return float(wealth.iloc[-1] - 1), max_drawdown(wealth)
