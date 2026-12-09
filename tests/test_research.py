@@ -7,7 +7,7 @@ import requests
 
 from fpi.alignment import align_monthly
 from fpi.data import DataError, fetch_fred, parse_fred_csv
-from fpi.statistics import interpret, rolling_correlation, summarize
+from fpi.statistics import Correlation, interpret, rolling_correlation, summarize
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -100,3 +100,19 @@ def test_rolling_uses_only_the_trailing_window():
     assert rolling.iloc[2] == pytest.approx(1)
     # Centered vectors in the final window are [-1, 0, 1] and [1/3, 4/3, -5/3].
     assert rolling.iloc[3] == pytest.approx(-2 / (28 / 3) ** 0.5)
+
+
+
+@pytest.mark.parametrize(("raw", "display", "classification"), [
+    (0.0949, "+0.09", "little linear association"),
+    (-0.0949, "-0.09", "little linear association"),
+    (0.099, "+0.10", "same direction"),
+    (-0.099, "-0.10", "opposite directions"),
+    (0.10, "+0.10", "same direction"),
+    (-0.10, "-0.10", "opposite directions"),
+])
+def test_correlation_finding_classifies_the_displayed_coefficient(raw, display, classification):
+    result = Correlation(raw, 12, pd.Period("2024-01"), pd.Period("2024-12"))
+    finding = interpret(result, "Sample")
+    assert f"r = {display}," in finding
+    assert classification in finding

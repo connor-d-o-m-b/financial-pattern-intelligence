@@ -6,23 +6,13 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from fpi.alignment import align_monthly
+from fpi.dashboard_theme import INDIGO, STYLES, TEAL, style_chart
 from fpi.data import SERIES, DataError, fetch_fred, synthetic_market_levels
 from fpi.portfolio_dashboard import render as render_portfolio
 from fpi.statistics import format_coefficient, interpret, rolling_correlation, summarize
 
 st.set_page_config(page_title="Financial Pattern Intelligence", layout="wide")
-st.html("""
-<style>
-  .block-container { max-width: 88rem; padding-top: 4.25rem; }
-  h1 { font-size: clamp(1.85rem, 3.4vw, 2.75rem) !important; letter-spacing: -0.035em; }
-  [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
-  [data-testid="stMetric"] { background: #fff; }
-  @media (max-width: 640px) {
-    .block-container { padding-top: 3.25rem; }
-    [data-testid="stMetricValue"] { font-size: 1.65rem; }
-  }
-</style>
-""")
+st.html(STYLES)
 
 METHOD = (
     "Monthly price return is the percentage change in the closing index level. "
@@ -47,8 +37,8 @@ def render_market_chart(data, prior_dates, price_label, yield_label):
     months = data.index.to_timestamp("M")
     chart = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.10)
     for row, (column, title, unit, color, dates) in enumerate([
-        ("price_return", price_label, "%", "#187B73", "price_date"),
-        ("yield_change", yield_label, "bp", "#4966AA", "yield_date"),
+        ("price_return", price_label, "%", TEAL, "price_date"),
+        ("yield_change", yield_label, "bp", INDIGO, "yield_date"),
     ], start=1):
         previous = prior_dates[dates].reindex(data.index)
         chart.add_trace(go.Bar(
@@ -59,10 +49,9 @@ def render_market_chart(data, prior_dates, price_label, yield_label):
             + "<br>Observations %{customdata[1]} to %{customdata[0]}<extra>%{fullData.name}</extra>",
         ), row=row, col=1)
         chart.update_yaxes(title_text=unit, row=row, col=1, zeroline=True)
-    chart.update_layout(height=365, margin=dict(l=48, r=12, t=12, b=35), hovermode="x",
-                        legend=dict(orientation="h", y=-0.15),
-                        paper_bgcolor="#F3F6F8", plot_bgcolor="#FFFFFF")
-    st.plotly_chart(chart, width="stretch")
+    style_chart(chart, height=350, legend=True)
+    chart.update_layout(hovermode="x")
+    st.plotly_chart(chart, width="stretch", theme=None)
 
 
 def render_correlation_chart(rolling, window):
@@ -70,73 +59,66 @@ def render_correlation_chart(rolling, window):
     starts = (ends - window + 1).astype(str)
     chart = go.Figure(go.Scatter(
         x=ends.to_timestamp("M"), y=rolling, customdata=starts, connectgaps=False,
-        mode="lines+markers", line=dict(color="#187B73", width=2),
+        mode="lines+markers", line=dict(color=TEAL, width=2),
         marker=dict(size=4),
         hovertemplate="%{customdata} through %{x|%Y-%m}<br>r = %{y:+.2f}<extra></extra>",
     ))
     chart.add_hline(y=0, line_dash="dot", line_color="#8792A5")
     chart.update_yaxes(title_text="Pearson r", range=[-1.05, 1.05], dtick=0.5)
-    chart.update_layout(
-        height=315, margin=dict(l=50, r=12, t=12, b=36),
-        paper_bgcolor="#F3F6F8", plot_bgcolor="#FFFFFF",
+    style_chart(chart, height=292)
+    st.plotly_chart(chart, width="stretch", theme=None)
+
+
+with st.container(key="workspace_nav"):
+    st.markdown("**Financial Pattern Intelligence**")
+    page = st.radio(
+        "Workspace", ["Market Research", "Portfolio Risk Intelligence"],
+        horizontal=True, label_visibility="collapsed",
     )
-    st.plotly_chart(chart, width="stretch")
-
-
-page = st.radio(
-    "Workspace", ["Market Research", "Portfolio Risk Intelligence"],
-    horizontal=True, label_visibility="collapsed",
-)
 if page == "Portfolio Risk Intelligence":
     render_portfolio()
     st.stop()
 
 
-st.title("Financial Pattern Intelligence")
-source = st.radio("Market data", ["Synthetic demo", "FRED historical data"], horizontal=True)
-synthetic = source == "Synthetic demo"
-if synthetic:
-    st.caption("Synthetic demo · Invented equity index levels and interest rates. Runs offline.")
-else:
-    st.caption("S&P 500 price returns and Treasury yield changes · Monthly historical research")
-
-price_label = "Synthetic equity price return" if synthetic else "S&P 500 price return"
-yield_labels = {"DGS10": "Synthetic 10-year yield", "DGS2": "Synthetic 2-year yield"} if synthetic else SERIES
-with st.container(border=True):
-    treasury_col, range_col, window_col = st.columns([1, 2, 1])
+st.title("Market Research")
+overview = st.container(key="market_overview")
+with st.expander("Market setup · data source, yield, dates, and window"):
+    source = st.radio("Market data", ["Synthetic demo", "FRED historical data"], horizontal=True)
+    synthetic = source == "Synthetic demo"
+    price_label = "Synthetic equity price return" if synthetic else "S&P 500 price return"
+    yield_labels = {"DGS10": "Synthetic 10-year yield", "DGS2": "Synthetic 2-year yield"} if synthetic else SERIES
+    treasury_col, window_col = st.columns(2)
     series_id = treasury_col.selectbox("Yield series", ["DGS10", "DGS2"], format_func=yield_labels.get)
+    window = window_col.selectbox("Trailing window", [6, 12, 24, 36, 60], index=2, format_func=lambda n: f"{n} months")
 
-if synthetic:
-    price_levels, yield_levels = synthetic_market_levels(series_id)
-    source_lines = ["Source: locally generated synthetic observations"]
-    limitations = "These calculations use invented observations for illustration. Correlation does not establish causation."
-else:
-    try:
-        with st.spinner("Loading FRED observations…"):
-            prices, yields = load_series("SP500"), load_series(series_id)
-    except DataError as error:
-        st.error(str(error))
-        st.button("Retry", on_click=load_series.clear)
+    if synthetic:
+        price_levels, yield_levels = synthetic_market_levels(series_id)
+        source_lines = ["Source: locally generated synthetic observations"]
+        limitations = "These calculations use invented observations for illustration. Correlation does not establish causation."
+    else:
+        try:
+            with overview, st.spinner("Loading FRED observations…"):
+                prices, yields = load_series("SP500"), load_series(series_id)
+        except DataError as error:
+            overview.error(str(error))
+            overview.button("Retry", on_click=load_series.clear)
+            st.stop()
+        price_levels, yield_levels = prices.values, yields.values
+        source_lines = [
+            f"{item.series_id} | {item.source_url} | retrieved {item.retrieved_at:%Y-%m-%d %H:%M UTC}"
+            for item in (prices, yields)
+        ]
+        limitations = LIMITS
+
+    as_of = datetime.now(ZoneInfo("America/New_York")).date()
+    monthly = align_monthly(price_levels, yield_levels, as_of)
+    available = monthly.dropna(subset=["price_return", "yield_change"])
+    if len(available) < 3:
+        overview.warning("The selected source supplied fewer than three paired months of changes.")
         st.stop()
-    price_levels, yield_levels = prices.values, yields.values
-    source_lines = [
-        f"{item.series_id} | {item.source_url} | retrieved {item.retrieved_at:%Y-%m-%d %H:%M UTC}"
-        for item in (prices, yields)
-    ]
-    limitations = LIMITS
 
-as_of = datetime.now(ZoneInfo("America/New_York")).date()
-monthly = align_monthly(price_levels, yield_levels, as_of)
-available = monthly.dropna(subset=["price_return", "yield_change"])
-if len(available) < 3:
-    st.warning("The selected source supplied fewer than three paired months of changes. There is insufficient data for this analysis.")
-    st.stop()
-
-choices = list(monthly.loc[available.index[0]:available.index[-1]].index.astype(str))
-with range_col:
+    choices = list(monthly.loc[available.index[0]:available.index[-1]].index.astype(str))
     start, end = st.select_slider("Analysis period", options=choices, value=(choices[0], choices[-1]))
-with window_col:
-    window = st.selectbox("Trailing window", [6, 12, 24, 36, 60], index=2, format_func=lambda n: f"{n} months")
 
 selected = monthly.loc[start:end].copy()
 prior_dates = monthly[["price_date", "yield_date"]].shift()
@@ -147,14 +129,27 @@ latest = None
 if latest_end is not None:
     latest = summarize(selected.loc[latest_end - window + 1:latest_end])
 
-st.caption(
-    f"Available paired changes: {available.index[0]} through {available.index[-1]} "
-    f"({len(available)} months)."
-)
-metrics = st.columns(3)
-metrics[0].metric("Paired months", summary.count, border=True)
-metrics[1].metric("Selected-period correlation", format_coefficient(summary.coefficient), border=True)
-metrics[2].metric("Latest rolling correlation", format_coefficient(latest.coefficient if latest else None), border=True)
+with overview:
+    source_label = "Synthetic demo" if synthetic else "FRED historical data"
+    st.html(f'<span class="fpi-source">{source_label}</span>')
+    st.caption(
+        f"Selected {start} to {end} · {yield_labels[series_id]} · {window}-month Pearson window"
+    )
+    st.caption(
+        f"Available paired changes: {available.index[0]} to {available.index[-1]} "
+        f"({len(available)} months)."
+    )
+    with st.container(key="market_metrics"):
+        metrics = st.columns(3)
+        metrics[0].metric("Paired months", summary.count, border=True)
+        metrics[1].metric(
+            "Period r", format_coefficient(summary.coefficient) if summary.coefficient is not None else "—",
+            help="Pearson correlation across the selected period.", border=True,
+        )
+        metrics[2].metric(
+            "Rolling r", format_coefficient(latest.coefficient) if latest else "—",
+            help="Pearson correlation for the latest eligible rolling window.", border=True,
+        )
 
 variables = f"{price_label}s and {yield_labels[series_id]} changes"
 selected_text = interpret(summary, "Selected period", variables)
@@ -167,7 +162,14 @@ report = "\n\n".join([
     selected_text, rolling_text, METHOD, limitations, *source_lines,
 ])
 
-findings, charts = st.columns([1, 2], gap="large")
+charts, findings = st.columns([3, 2])
+with charts:
+    st.subheader("Rolling correlation")
+    if latest is None:
+        st.info(f"No eligible {window}-month window in the selected period. A window requires consecutive paired months and variation in both series.")
+    else:
+        render_correlation_chart(rolling, window)
+
 with findings, st.container(border=True):
     st.subheader("Research Findings")
     st.write(selected_text)
@@ -180,13 +182,7 @@ with findings, st.container(border=True):
         mime="text/plain", on_click="ignore",
     )
 
-with charts:
-    st.subheader("Rolling correlation")
-    if latest is None:
-        st.info(f"No eligible {window}-month window in the selected period. A window requires consecutive paired months and variation in both series.")
-    else:
-        render_correlation_chart(rolling, window)
-    st.subheader("Monthly market changes")
+with st.expander("Monthly market changes"):
     render_market_chart(selected, prior_dates, price_label, f"{yield_labels[series_id]} change")
 
 st.subheader("Data and methodology")

@@ -28,18 +28,26 @@ def test_demo_comparison_validation_and_controls(monkeypatch):
     assert app.tabs[2].label == "Stress testing"
     assert len(app.get("plotly_chart")) == 3
     assert any("findings use invented" in item.value for item in app.caption)
-    original = app.dataframe[0].value.loc["Sharpe ratio", "Portfolio A"]
+    finding = next(item.value for item in app.markdown if "Maximum drawdown was" in item.value)
+    assert "Portfolio B's deepest drawdown was shallower, but recovery from its own trough took longer." in finding
+    assert "Portfolio B recovered from its 2021-01 trough in 19 months." in finding
+    assert "Portfolio A recovered from its 2016-09 trough in 13 months." in finding
+    original_drawdown = app.table[0].value.loc["Maximum drawdown", "Portfolio A"]
+    original = app.table[0].value.loc["Sharpe ratio", "Portfolio A"]
 
     risk_free = next(widget for widget in app.number_input if widget.label == "Annual risk-free rate (%)")
     risk_free.set_value(5.0).run()
-    assert float(app.dataframe[0].value.loc["Sharpe ratio", "Portfolio A"]) < float(original)
+    assert float(app.table[0].value.loc["Sharpe ratio", "Portfolio A"]) < float(original)
 
     app.number_input(key="portfolio-Synthetic demo-0-Equity fund").set_value(50.0).run()
     assert any("totaling 100%" in item.value for item in app.warning)
-    assert not app.dataframe
+    assert not app.table and not app.dataframe
     app.number_input(key="portfolio-Synthetic demo-0-Bond fund").set_value(45.0).run()
     assert not app.exception
-    assert any("allocated 50.0%" in item.value for item in app.markdown)
+    revised = app.table[0].value.loc["Maximum drawdown", "Portfolio A"]
+    assert revised != original_drawdown
+    updated_finding = [item.value for item in app.markdown if "Maximum drawdown was" in item.value]
+    assert len(updated_finding) == 1 and revised in updated_finding[0]
 
 
 def test_uploaded_returns_and_identical_stress_months(monkeypatch):
@@ -63,3 +71,30 @@ def test_uploaded_returns_and_identical_stress_months(monkeypatch):
     assert stress.loc["Cumulative return", "Portfolio A"] == "-1.00%"
     assert stress.loc["Cumulative return", "Portfolio B"] == "5.00%"
     assert sum(item.value == "Outside shared coverage." for item in app.caption) == 3
+
+
+
+def test_identical_allocations_produce_one_neutral_finding(monkeypatch):
+    app = open_portfolio(monkeypatch)
+    for asset, weight in {"Equity fund": 70.0, "Bond fund": 25.0, "Cash proxy": 5.0}.items():
+        app.number_input(key=f"portfolio-Synthetic demo-1-{asset}").set_value(weight)
+    app.run()
+    assert not app.exception
+    assert app.table[0].value["Portfolio A"].equals(app.table[0].value["Portfolio B"])
+    assert sum("same drawdown and volatility" in item.value for item in app.markdown) == 1
+
+
+
+def test_short_sample_warning_stops_at_twelve_monthly_returns(monkeypatch):
+    app = open_portfolio(monkeypatch)
+    period = next(widget for widget in app.select_slider if widget.label == "Portfolio analysis period")
+
+    period.set_value(("2007-01", "2007-11")).run()
+    assert not app.exception
+    assert app.table[0].value.shape == (5, 2)
+    assert any("fewer than 12 monthly returns" in item.value for item in app.warning)
+
+    period.set_value(("2007-01", "2007-12")).run()
+    assert not app.exception
+    assert app.table[0].value.shape == (5, 2)
+    assert not any("Short sample" in item.value for item in app.warning)

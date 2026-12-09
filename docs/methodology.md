@@ -19,7 +19,7 @@ Sources [SP500](https://fred.stlouisfed.org/series/SP500) · [DGS2](https://fred
 
 Pearson r divides covariance by the product of the two standard deviations. Scaling by standard deviation makes it possible to compare movements measured in different units. The coefficient ranges from −1 to +1 and describes linear association within the sample.
 
-The period summary uses all complete pairs in the selected dates. Each rolling estimate uses a trailing interval of contiguous calendar months ending at the charted month. It requires a complete pair in every month. Both calculations require at least three pairs and variation in both series. The findings use descriptive language and call an absolute correlation below 0.10 little linear association. This cutoff is a display convention, with no claim of statistical significance.
+The period summary uses all complete pairs in the selected dates. Each rolling estimate uses a trailing interval of contiguous calendar months ending at the charted month. It requires a complete pair in every month. Both calculations require at least three pairs and variation in both series. The findings use descriptive language and call a displayed absolute correlation below 0.10 little linear association. The display rounds to two decimal places. The underlying calculation retains its full precision. This cutoff is a display convention, with no claim of statistical significance.
 
 Adjacent rolling windows share many observations. Changes in their coefficients can reflect the observations entering and leaving each window. Correlation does not establish causation. These exploratory calculations carry no p-values, confidence intervals, or out-of-sample validation.
 
