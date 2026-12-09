@@ -1,6 +1,6 @@
 # Financial Pattern Intelligence
 
-A Streamlit research dashboard for exploring how historical S&P 500 price returns and U.S. Treasury yield changes moved together. The first milestone covers monthly descriptive analysis using public FRED observations.
+A free Streamlit application for financial research. **Market Research** explores how monthly equity price returns and interest-rate changes moved together. **Portfolio Risk Intelligence** compares how two hypothetical allocations took risk over the same period.
 
 ![Financial Pattern Intelligence dashboard showing the date controls, research findings, and rolling correlation](docs/dashboard.png)
 
@@ -8,7 +8,7 @@ A Streamlit research dashboard for exploring how historical S&P 500 price return
 
 ## Investment research use
 
-Analysts can compare whether equity returns and yield changes moved together over a chosen period and see whether that relationship changed across trailing windows. Use the export to document the question, data coverage, and settings in a research note. Results are historical and descriptive. They do not establish cause and effect, forecast returns, or provide investment recommendations.
+Use Market Research to see whether the relationship between equity returns and rates changed across trailing windows, then export the methods, data coverage, and results for a research note. Use Portfolio Risk Intelligence to compare two proposed allocations and explain which holdings drove risk, how far each portfolio fell, and how long it took to recover. Results are historical and descriptive. They do not establish cause and effect, forecast returns, or provide investment recommendations.
 
 ## Free to develop, run, and demonstrate
 
