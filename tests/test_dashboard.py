@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
+import requests
 from streamlit.testing.v1 import AppTest
 
 from fpi import data
@@ -74,7 +75,7 @@ def test_both_workspaces_support_offline_demonstration(monkeypatch):
     def deny_network(*args, **kwargs):
         raise AssertionError("Offline demonstrations must not use FRED.")
 
-    monkeypatch.setattr(data.requests, "get", deny_network)
+    monkeypatch.setattr(requests, "get", deny_network)
     app = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py")).run()
     assert not app.exception
     assert len(app.get("plotly_chart")) == 2

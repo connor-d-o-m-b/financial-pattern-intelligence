@@ -24,6 +24,8 @@ def test_pages_artifact_uses_current_python_sources(tmp_path):
     index = (tmp_path / "index.html").read_text()
     assert 'FPI_PUBLIC_DEMO: "1"' in index
     assert 'fetch("./app.json")' in index
+    # The demo never calls FRED, so it must not download requests and its dependencies.
+    assert re.search(r'requirements: \[([^\]]*)\]', index)[1] == '"pandas", "plotly==6.9.0", "tzdata"'
     files = json.loads((tmp_path / "app.json").read_text())
     assert files["streamlit_app.py"] == (ROOT / "app/streamlit_app.py").read_text()
     assert set(files) == {
