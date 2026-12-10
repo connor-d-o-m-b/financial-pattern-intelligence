@@ -55,10 +55,11 @@ def interpret(
     displayed = float(coefficient)
     if abs(displayed) < 0.10:
         description = "showed little linear association"
-    elif displayed > 0:
-        description = "tended to move in the same direction relative to their sample averages"
     else:
-        description = "tended to move in opposite directions relative to their sample averages"
+        # Descriptive cutoffs (Cohen's 0.10 / 0.30 / 0.50) on the displayed value, not significance tests.
+        strength = "weak" if abs(displayed) < 0.30 else "moderate" if abs(displayed) < 0.50 else "strong"
+        direction = "the same direction" if displayed > 0 else "opposite directions"
+        description = f"showed a {strength} tendency to move in {direction} relative to their sample averages"
     return (
         f"{scope}: {variables} {description} "
         f"(r = {coefficient}, {result.count} paired months, "
