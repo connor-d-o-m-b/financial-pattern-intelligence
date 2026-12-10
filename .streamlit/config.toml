@@ -1,9 +1,9 @@
 [theme]
 base = "light"
-primaryColor = "#146D61"
-backgroundColor = "#F5F8FA"
-secondaryBackgroundColor = "#E9F0F5"
-textColor = "#172A3D"
+primaryColor = "#1E3A5C"
+backgroundColor = "#F2F4F6"
+secondaryBackgroundColor = "#E9EDF1"
+textColor = "#15222F"
 font = "sans serif"
 
 [client]

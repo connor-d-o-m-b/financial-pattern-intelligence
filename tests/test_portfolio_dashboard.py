@@ -66,7 +66,7 @@ def test_uploaded_returns_and_identical_stress_months(monkeypatch):
     assert any("User-reported source" in item.value for item in app.caption)
     app.select_slider[1].set_value(("2024-02", "2024-03")).run()
 
-    stress = app.dataframe[-1].value
+    stress = app.table[-1].value
     assert any("Custom period** · 2024-02 to 2024-03" in item.value for item in app.markdown)
     assert stress.loc["Cumulative return", "Portfolio A"] == "-1.00%"
     assert stress.loc["Cumulative return", "Portfolio B"] == "5.00%"
