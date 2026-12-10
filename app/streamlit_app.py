@@ -116,7 +116,9 @@ with rail_col, st.container(key="rail"):
     yield_labels = {"DGS10": "Synthetic 10-year yield", "DGS2": "Synthetic 2-year yield"} if synthetic else SERIES
     picker = st.radio if public_demo else st.selectbox
     series_id = picker("Yield series", ["DGS10", "DGS2"], format_func=yield_labels.get)
-    window = picker("Trailing window", [6, 12, 24, 36, 60], index=2, format_func=lambda n: f"{n} months")
+    window_options = dict(index=2, format_func=lambda n: f"{n} months")
+    window = (st.radio("Trailing window", [6, 12, 24, 36, 60], horizontal=True, **window_options) if public_demo
+              else st.selectbox("Trailing window", [6, 12, 24, 36, 60], **window_options))
 
     if synthetic:
         price_levels, yield_levels = synthetic_market_levels(series_id)

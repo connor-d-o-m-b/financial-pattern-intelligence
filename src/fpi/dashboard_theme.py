@@ -59,15 +59,16 @@ STYLES = f"""
     padding: .7rem clamp(1rem, 3vw, 2.5rem);
     background: var(--surface); border-bottom: 1px solid var(--rule);
     box-shadow: 0 0 0 100vmax var(--surface); clip-path: inset(0 -100vmax);
+    border-image: linear-gradient(var(--rule), var(--rule)) 0 0 1 0 / 0 0 1px 0 / 0 100vmax; /* full-bleed bottom rule */
   }}
   .st-key-topbar > div {{ width: auto !important; flex: 0 0 auto; }}
   .st-key-topbar > div:last-child {{ margin-left: auto; }}
   .fpi-brand {{ display: flex; align-items: center; gap: .6rem; color: var(--ink); }}
   .fpi-brand img {{ flex: none; display: block; }}
   .fpi-brand b {{ font: 600 1.05rem/1.2 var(--serif); letter-spacing: -.01em; }}
-  .fpi-notice {{ font-size: .875rem; color: var(--slate); display: flex; align-items: center; gap: .45rem; }}
+  .fpi-notice {{ font-size: .875rem; color: var(--slate); display: flex; align-items: flex-start; gap: .45rem; }}
   .fpi-notice::before {{
-    content: ""; width: .55rem; height: .55rem; border-radius: 50%;
+    content: ""; flex: none; width: .55rem; height: .55rem; margin-top: .4em; border-radius: 50%;
     border: 2px solid var(--series-b); box-sizing: border-box;
   }}
   .st-key-topbar [role="radiogroup"] {{ gap: 0; flex-wrap: nowrap; }}
@@ -91,15 +92,17 @@ STYLES = f"""
   .fpi-page p {{ margin: 0; color: var(--slate); font-size: 1.05rem; }}
 
   /* Two-column workspace: controls rail and analysis */
-  .st-key-layout > [data-testid="stHorizontalBlock"] {{ align-items: flex-start; }}
+  .st-key-layout [data-testid="stHorizontalBlock"] {{ align-items: flex-start; }}
   .st-key-rail {{
     background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
     padding: 1.1rem 1.1rem 1.25rem; gap: 1rem;
   }}
   @media (max-width: 1100px) {{
     /* Tablets and phones: settings sit above the analysis at full width. */
-    .st-key-layout > [data-testid="stHorizontalBlock"] {{ flex-direction: column; gap: 1.25rem; }}
-    .st-key-layout > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{ width: 100% !important; flex: 1 1 auto !important; }}
+    .st-key-layout > [data-testid="stHorizontalBlock"],
+    .st-key-layout > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {{ flex-direction: column; gap: 1.25rem; }}
+    .st-key-layout > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+    .st-key-layout > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{ width: 100% !important; flex: 1 1 auto !important; }}
   }}
   .fpi-rail-title {{ font: 600 1.05rem/1.3 var(--serif); margin: 0; color: var(--ink); }}
   .fpi-rail-note {{ font-size: .875rem; color: var(--slate); margin: .2rem 0 0; }}
@@ -129,7 +132,8 @@ STYLES = f"""
   .st-key-context {{
     flex-direction: row; flex-wrap: wrap; gap: .35rem 1.75rem; margin-bottom: .25rem;
   }}
-  .st-key-context > div {{ width: auto !important; }}
+  .st-key-context > div {{ width: auto !important; height: auto !important; flex: 0 0 auto; }}
+  .st-key-context .stMarkdown > div, .st-key-context [data-testid="stCaptionContainer"] {{ margin: 0 !important; }}
   .st-key-context [data-testid="stCaptionContainer"] p {{ color: var(--slate); font-size: .9rem; margin: 0; }}
   .st-key-context [data-testid="stCaptionContainer"] strong {{ color: var(--ink); font-weight: 600; margin-right: .3rem; }}
 
@@ -187,6 +191,7 @@ STYLES = f"""
   .fpi-dot {{ display: inline-block; width: .75rem; height: .75rem; border: 2px solid var(--navy); border-radius: 50%; box-sizing: border-box; }}
   .fpi-dot.filled {{ background: var(--navy); }}
   .fpi-key {{ display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; font-size: .85rem; color: var(--slate); margin-top: .35rem; }}
+  .fpi-band-note {{ font-size: .8rem; color: var(--slate); margin: .5rem 0 0 !important; line-height: 1.4; }}
   .fpi-key span {{ display: inline-flex; align-items: center; gap: .4rem; }}
 
   /* Portfolio swatches: color plus line style */
@@ -312,8 +317,8 @@ def strength_scale(markers: list[tuple[str, float, str]]) -> str:
     shades = ("#C3CFDB", "#D9E1E9", "#EAEEF2", "#F7F8FA", "#EAEEF2", "#D9E1E9", "#C3CFDB")
     track = "".join(f'<span style="flex:{b - a:.2f};background:{c}"></span>' for a, b, c in zip(edges, edges[1:], shades))
     marks = "".join(f'<i class="fpi-mark {style}" style="left:{pct(value):.2f}%"></i>' for _, value, style in markers)
-    # Labels on the positive side only; the bands mirror at negative values. Narrow bands stay unlabeled to avoid collisions.
-    names = (("Strong", -0.75), ("Moderate", 0.4), ("Strong", 0.75))
+    # Only the wide strong bands get a label; the narrower weak and moderate bands are explained in the note below.
+    names = (("Strong", -0.75), ("Strong", 0.75))
     band_labels = "".join(f'<span style="left:{pct(v):.2f}%">{n}</span>' for n, v in names)
     ticks = "".join(f'<span style="left:{pct(v):.2f}%">{t}</span>' for v, t in ((-1, "−1"), (-0.5, "−0.5"), (0, "0"), (0.5, "+0.5"), (1, "+1")))
     description = "; ".join(f"{label} r = {value:+.2f}" for label, value, _ in markers)
@@ -323,7 +328,8 @@ def strength_scale(markers: list[tuple[str, float, str]]) -> str:
         f'<div class="fpi-track" aria-hidden="true">{track}{marks}</div>'
         f'<div class="fpi-band-labels" aria-hidden="true">{band_labels}</div>'
         f'<div class="fpi-ticks" aria-hidden="true">{ticks}</div>'
-        f'<div class="fpi-key" aria-hidden="true">{key}</div></div>'
+        f'<div class="fpi-key" aria-hidden="true">{key}</div>'
+        '<p class="fpi-band-note">Darker shading marks a stronger relationship: weak from |r| 0.1, moderate from 0.3, strong from 0.5.</p></div>'
     )
 
 
