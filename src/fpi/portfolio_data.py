@@ -68,15 +68,23 @@ def common_returns(levels: pd.DataFrame, assets: list[str]) -> ReturnCoverage:
     return ReturnCoverage(longest, len(returns) - len(complete), len(complete) - len(longest))
 
 
-def demo_levels() -> pd.DataFrame:
+DEMO_SHOCK_MONTHS = ("2008-09", "2008-10", "2020-03")
+DEMO_EQUITY_SHOCK = -0.11
+DEMO_BOND_SHOCK = -0.02
+
+
+def demo_levels(shock_months: tuple[str, ...] = DEMO_SHOCK_MONTHS) -> pd.DataFrame:
     """Invent three assets and two shocks solely to demonstrate the workflow."""
     months = pd.period_range("2006-12", "2024-12", freq="M", name="month")
     rng = np.random.default_rng(217)
     stock = rng.normal(0.007, 0.038, len(months))
     bond = rng.normal(0.002, 0.014, len(months)) - 0.12 * (stock - 0.007)
     treasury = rng.normal(0.0014, 0.002, len(months))
-    shock = months.isin(["2008-09", "2008-10", "2020-03"])
-    stock[shock] -= 0.11
-    bond[shock] -= 0.02
+    # Compare Periods with Periods: PeriodIndex.isin() silently matches no plain strings.
+    shock = months.isin(pd.PeriodIndex(shock_months, freq="M"))
+    if shock.sum() != len(set(shock_months)):
+        raise ValueError("Every demo shock month must fall inside the demo period.")
+    stock[shock] += DEMO_EQUITY_SHOCK
+    bond[shock] += DEMO_BOND_SHOCK
     returns = pd.DataFrame({"Equity fund": stock, "Bond fund": bond, "Cash proxy": treasury}, index=months)
     return (1 + returns).cumprod() * 100

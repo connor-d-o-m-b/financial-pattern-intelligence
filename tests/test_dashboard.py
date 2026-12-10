@@ -83,7 +83,7 @@ def test_both_workspaces_support_offline_demonstration(monkeypatch):
     assert any("locally generated synthetic observations" in node.value for node in app.caption)
     app.selectbox[0].set_value("DGS2").run()
     assert not app.exception
-    assert any("Synthetic 2-year yield" in node.value for node in app.markdown)
+    assert any("synthetic 2-year yield changes" in node.value for node in app.markdown)
 
     next(widget for widget in app.radio if widget.label == "Workspace").set_value("Portfolio Risk Intelligence").run()
     assert not app.exception

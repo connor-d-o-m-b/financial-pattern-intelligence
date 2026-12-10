@@ -52,6 +52,7 @@ def test_public_demo_only_exposes_synthetic_workflows(monkeypatch):
     report = b64decode(re.search('data-fpi-report="([^"]+)"', buttons[0])[1]).decode()
     assert "locally generated synthetic observations" in report
     assert "r = +0.84" in report
+    assert "positive r here means stock and Treasury prices tended" in report
     findings = [node.value for node in app.markdown if "paired months" in node.value]
     assert len(findings) == 2
     assert "weak tendency to move in the same direction" in findings[0]
@@ -64,4 +65,10 @@ def test_public_demo_only_exposes_synthetic_workflows(monkeypatch):
     assert [r.label for r in app.radio] == ["Workspace"]
     assert not app.get("file_uploader")
     assert len(app.get("plotly_chart")) == 3
-    assert app.table[0].value.loc["Maximum drawdown"].tolist() == ["-17.38%", "-8.80%"]
+    assert app.table[0].value.loc["Maximum drawdown"].tolist() == ["-23.23%", "-17.49%"]
+    stress = [t.value for t in app.table if "Cumulative return" in t.value.index]
+    assert [t.loc["Cumulative return"].tolist() for t in stress[:2]] == [["-14.89%", "-10.90%"], ["-3.87%", "-1.38%"]]
+    assert [t.loc["Maximum drawdown"].tolist() for t in stress[:2]] == [["-16.54%", "-10.90%"], ["-6.33%", "-4.34%"]]
+    assert any("lowered by 11 percentage points" in node.value and "by 2. The magnitudes" in node.value
+               and "not historical market performance" in node.value
+               for node in app.get("html"))

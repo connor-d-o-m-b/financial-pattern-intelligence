@@ -12,7 +12,9 @@ from fpi.portfolio import (
     allocation, asset_correlations, concentration, drawdown_path, growth, performance, portfolio_returns,
     risk_shares, stress_result,
 )
-from fpi.portfolio_data import common_returns, demo_levels, read_levels
+from fpi.portfolio_data import (
+    DEMO_BOND_SHOCK, DEMO_EQUITY_SHOCK, DEMO_SHOCK_MONTHS, common_returns, demo_levels, read_levels,
+)
 
 NAMES = ("Portfolio A", "Portfolio B")
 COLORS = (SERIES_A, SERIES_B)
@@ -127,6 +129,31 @@ def finding_text(results):
     )
 
 
+def risk_return_text(results, risk_free):
+    """Restate return, volatility, and Sharpe together so return is never read without its risk."""
+    first, second = results
+    sharpe = [f"{result.sharpe:.2f}" if result.sharpe is not None else "unavailable" for result in results]
+    return (
+        f"Annualized return was {first.annual_return:.2%} for Portfolio A and {second.annual_return:.2%} for Portfolio B, "
+        f"with annualized volatility of {first.volatility:.2%} and {second.volatility:.2%}. "
+        f"Sharpe ratios were {sharpe[0]} and {sharpe[1]} at a {risk_free:.2f}% annual risk-free rate."
+    )
+
+
+MEASURES = (
+    "**Annualized return** is the compound annual growth rate over the selected months. "
+    "It depends heavily on the start and end dates.\n\n"
+    "**Annualized volatility** is the standard deviation of monthly returns scaled by √12. "
+    "It treats gains and losses alike.\n\n"
+    "**Sharpe ratio** is the average monthly return above the risk-free rate per unit of monthly volatility, annualized. "
+    "Compare it only across portfolios measured over the same period and rate.\n\n"
+    "**Maximum drawdown** is the largest month-end decline from a prior peak. "
+    "Losses within a month can be deeper.\n\n"
+    "**Recovery from trough** counts months from the lowest point until the prior peak is regained. "
+    "It excludes the months spent falling."
+)
+
+
 def render_paths(returns, results):
     for title, percent in (("Drawdown from prior peak", True), ("Cumulative growth", False)):
         st.html(section(title, "Percent below each portfolio’s prior peak. Solid line: Portfolio A. Dashed line: Portfolio B." if percent else
@@ -174,7 +201,7 @@ def render_diversification(assets, portfolios):
     with concentration_col:
         st.html(section("Allocation concentration"))
         st.table(pd.DataFrame(measures, index=[
-            "Largest weight", "Sum of squared weights", "Effective holdings",
+            "Largest weight", "Sum of squared weights (HHI)", "Effective holdings",
         ]))
         st.caption("Effective holdings is the number of equally weighted positions with the same concentration.")
     with risk_col:
@@ -198,8 +225,17 @@ def render_diversification(assets, portfolios):
         st.caption("Blank cells indicate that correlation was undefined, for example when an asset's return was constant.")
 
 
+SYNTHETIC_STRESS = (
+    f"Invented data with deliberately introduced shocks: in {', '.join(DEMO_SHOCK_MONTHS[:-1])} and {DEMO_SHOCK_MONTHS[-1]}, "
+    f"the equity fund's monthly return was lowered by {-DEMO_EQUITY_SHOCK * 100:.0f} percentage points "
+    f"and the bond fund's by {-DEMO_BOND_SHOCK * 100:.0f}. "
+    "The magnitudes and dates are illustrative. These results are not historical market performance, "
+    "do not represent the 2008 financial crisis or the 2020 market decline, and are not forecasts."
+)
+
+
 def render_stress(returns, synthetic):
-    st.html(section("Stress testing", "The demo windows contain invented observations." if synthetic else
+    st.html(section("Stress testing", SYNTHETIC_STRESS if synthetic else
                     "Both portfolios are replayed over each complete event window with the same rebalancing rule."))
     windows = (
         (("Synthetic shock 1", "2008-09", "2009-03"), ("Synthetic shock 2", "2020-02", "2020-05"))
@@ -305,15 +341,18 @@ def render(*, public_demo=False):
             with text_col:
                 st.subheader("Research Findings", anchor=False)
                 st.markdown(f"**{headline}** {detail}")
+                st.markdown(risk_return_text(results, risk_free))
                 st.caption(
                     "These findings use invented observations. Returns are measured monthly." if synthetic else
                     "These findings describe the imported sample. Monthly data can miss deeper losses within a month."
                 )
             with mix_col:
                 st.html(allocation_bars(portfolios, assets))
-        st.html(section("Executive overview", "Annualized figures for the selected period."))
+        st.html(section("Executive overview", "Selected period. Return and volatility are annualized; drawdown and recovery use month-end values."))
         with st.container(key="overview"):
             performance_table(results)
+        with st.expander("How to read these measures"):
+            st.markdown(MEASURES)
 
     with main:
         summary, risks, stress = st.tabs(["Comparison", "Diversification", "Stress testing"])

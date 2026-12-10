@@ -159,15 +159,20 @@ latest = None
 if latest_end is not None:
     latest = summarize(selected.loc[latest_end - window + 1:latest_end])
 
-variables = f"{price_label}s and {yield_labels[series_id]} changes"
+yield_label = yield_labels[series_id]
+variables = f"{price_label}s and {yield_label[0].lower()}{yield_label[1:]} changes"
 selected_text = interpret(summary, "Selected period", variables)
+SIGN = (
+    "Treasury prices fall when yields rise, so a positive r here means stock and Treasury prices tended "
+    "to move in opposite directions. A negative r means they tended to move together."
+)
 rolling_text = interpret(latest, "Latest eligible window", variables) if latest else f"No eligible {window}-month correlation."
 report = "\n\n".join([
     "Financial Pattern Intelligence",
     variables,
     f"Selected calendar period {start} through {end} | {window}-month trailing window",
     f"Available paired changes {available.index[0]} through {available.index[-1]} | {len(available)} months",
-    selected_text, rolling_text, METHOD, limitations, *source_lines,
+    selected_text, rolling_text, SIGN, METHOD, limitations, *source_lines,
 ])
 
 with overview:
@@ -180,12 +185,12 @@ with overview:
         metrics = st.columns(3)
         metrics[0].metric("Paired months", summary.count)
         metrics[1].metric(
-            "Period r", format_coefficient(summary.coefficient) if summary.coefficient is not None else "—",
-            help="Pearson correlation across the selected period.",
+            "Selected-period r", format_coefficient(summary.coefficient) if summary.coefficient is not None else "—",
+            help="Pearson correlation of all paired months in the analysis period.",
         )
         metrics[2].metric(
-            "Rolling r", format_coefficient(latest.coefficient) if latest else "—",
-            help="Pearson correlation for the latest eligible rolling window.",
+            f"Latest {window}-month r", format_coefficient(latest.coefficient) if latest else "—",
+            help=f"Pearson correlation of the most recent complete {window}-month window.",
         )
 
 with main:
@@ -197,6 +202,7 @@ with main:
             st.write(rolling_text)
             if latest and latest.end < selected.index[-1]:
                 st.caption(f"The latest eligible window ends in {latest.end}. Later windows lacked complete pairs or variation in both series.")
+            st.caption(SIGN)
             st.caption(limitations)
         with scale_col:
             markers = [(label, value, style) for label, value, style in (

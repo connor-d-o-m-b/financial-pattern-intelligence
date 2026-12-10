@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import streamlit as st
 from streamlit.testing.v1 import AppTest
@@ -29,15 +30,21 @@ def test_demo_comparison_validation_and_controls(monkeypatch):
     assert len(app.get("plotly_chart")) == 3
     assert any("findings use invented" in item.value for item in app.caption)
     finding = next(item.value for item in app.markdown if "Maximum drawdown was" in item.value)
-    assert "Portfolio B's deepest drawdown was shallower, but recovery from its own trough took longer." in finding
-    assert "Portfolio B recovered from its 2021-01 trough in 19 months." in finding
-    assert "Portfolio A recovered from its 2016-09 trough in 13 months." in finding
+    assert "Portfolio B's deepest drawdown was shallower, and recovery from its own trough was faster." in finding
+    assert "Portfolio B recovered from its 2011-09 trough in 48 months." in finding
+    assert "Portfolio A recovered from its 2011-09 trough in 73 months." in finding
     original_drawdown = app.table[0].value.loc["Maximum drawdown", "Portfolio A"]
     original = app.table[0].value.loc["Sharpe ratio", "Portfolio A"]
 
     risk_free = next(widget for widget in app.number_input if widget.label == "Annual risk-free rate (%)")
+    risk_return = next(item.value for item in app.markdown if item.value.startswith("Annualized return was"))
+    assert risk_return == (
+        "Annualized return was 1.80% for Portfolio A and 2.36% for Portfolio B, with annualized volatility of "
+        "8.97% and 5.14%. Sharpe ratios were 0.24 and 0.48 at a 0.00% annual risk-free rate."
+    )
     risk_free.set_value(5.0).run()
     assert float(app.table[0].value.loc["Sharpe ratio", "Portfolio A"]) < float(original)
+    assert any(item.value.endswith("at a 5.00% annual risk-free rate.") for item in app.markdown)
 
     app.number_input(key="portfolio-Synthetic demo-0-Equity fund").set_value(50.0).run()
     assert any("totaling 100%" in item.value for item in app.warning)
@@ -98,3 +105,13 @@ def test_short_sample_warning_stops_at_twelve_monthly_returns(monkeypatch):
     assert not app.exception
     assert app.table[0].value.shape == (5, 2)
     assert not any("Short sample" in item.value for item in app.warning)
+
+
+def test_shallower_drawdown_with_slower_recovery_is_stated_plainly():
+    from fpi.portfolio_dashboard import finding_text
+
+    def result(depth, trough, months):
+        return SimpleNamespace(drawdown=SimpleNamespace(depth=depth, trough=trough, recovery="later", recovery_months=months))
+
+    lead, _ = finding_text((result(-0.17, "2016-09", 13), result(-0.09, "2021-01", 19)))
+    assert lead == "Portfolio B's deepest drawdown was shallower, but recovery from its own trough took longer."
