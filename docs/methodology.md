@@ -19,7 +19,18 @@ Sources [SP500](https://fred.stlouisfed.org/series/SP500) · [DGS2](https://fred
 
 Pearson r divides covariance by the product of the two standard deviations. Scaling by standard deviation makes it possible to compare movements measured in different units. The coefficient ranges from −1 to +1 and describes linear association within the sample.
 
-The period summary uses all complete pairs in the selected dates. Each rolling estimate uses a trailing interval of contiguous calendar months ending at the charted month. It requires a complete pair in every month. Both calculations require at least three pairs and variation in both series. The findings use descriptive language and call a displayed absolute correlation below 0.10 little linear association. The display rounds to two decimal places. The underlying calculation retains its full precision. This cutoff is a display convention, with no claim of statistical significance.
+The period summary uses all complete pairs in the selected dates. Each rolling estimate uses a trailing interval of contiguous calendar months ending at the charted month. It requires a complete pair in every month. Both calculations require at least three pairs and variation in both series. The findings use descriptive language based on the displayed coefficient, which is rounded to two decimal places. The underlying calculation retains its full precision.
+
+| Displayed \|r\| | Finding |
+|---|---|
+| Below 0.10 | Little linear association |
+| 0.10 to 0.29 | Weak tendency to move in the same or opposite directions |
+| 0.30 to 0.49 | Moderate tendency |
+| 0.50 or above | Strong tendency |
+
+The cutoffs follow Cohen's conventional 0.10, 0.30, and 0.50 effect-size levels from the behavioral sciences. They are descriptive conventions chosen for this application, not universal or finance-specific standards, and other researchers use different cutoffs. Classifying the rounded value keeps the wording consistent with the number shown. Python's rounding uses the binary value, so for example 0.495 displays as +0.49 and is classified as moderate. These cutoffs are display conventions, with no claim of statistical significance. A short window can produce a strong coefficient by chance.
+
+The square of the coefficient, r², equals the proportion of sample variation explained by the fitted line in a simple linear regression with an intercept. For example, r = 0.17 gives r² ≈ 0.03 and r = 0.84 gives r² ≈ 0.71. r² describes in-sample fit. It does not establish causation, predictive reliability, or investment effectiveness. Correlation alone does not determine whether an asset is an effective portfolio hedge. Volatility, allocations, drawdowns, and changing market conditions also matter.
 
 Adjacent rolling windows share many observations. Changes in their coefficients can reflect the observations entering and leaving each window. Correlation does not establish causation. These exploratory calculations carry no p-values, confidence intervals, or out-of-sample validation.
 

@@ -103,16 +103,41 @@ def test_rolling_uses_only_the_trailing_window():
 
 
 
+SAME, OPPOSITE = "the same direction", "opposite directions"
+
+
 @pytest.mark.parametrize(("raw", "display", "classification"), [
-    (0.0949, "+0.09", "little linear association"),
-    (-0.0949, "-0.09", "little linear association"),
-    (0.099, "+0.10", "same direction"),
-    (-0.099, "-0.10", "opposite directions"),
-    (0.10, "+0.10", "same direction"),
-    (-0.10, "-0.10", "opposite directions"),
+    (0.0, "0.00", "showed little linear association"),
+    (-0.0049, "0.00", "showed little linear association"),
+    (0.0949, "+0.09", "showed little linear association"),
+    (-0.0949, "-0.09", "showed little linear association"),
+    # 0.10 boundary: values that round up to 0.10 become weak.
+    (0.099, "+0.10", f"weak tendency to move in {SAME}"),
+    (-0.099, "-0.10", f"weak tendency to move in {OPPOSITE}"),
+    (0.10, "+0.10", f"weak tendency to move in {SAME}"),
+    (-0.10, "-0.10", f"weak tendency to move in {OPPOSITE}"),
+    # 0.30 boundary. 0.295 is stored just below 0.295 and displays as 0.29.
+    (0.2949, "+0.29", f"weak tendency to move in {SAME}"),
+    (0.295, "+0.29", f"weak tendency to move in {SAME}"),
+    (-0.295, "-0.29", f"weak tendency to move in {OPPOSITE}"),
+    (0.2951, "+0.30", f"moderate tendency to move in {SAME}"),
+    (-0.2951, "-0.30", f"moderate tendency to move in {OPPOSITE}"),
+    (0.30, "+0.30", f"moderate tendency to move in {SAME}"),
+    (-0.30, "-0.30", f"moderate tendency to move in {OPPOSITE}"),
+    # 0.50 boundary. 0.495 is stored just below 0.495 and displays as 0.49.
+    (0.4949, "+0.49", f"moderate tendency to move in {SAME}"),
+    (0.495, "+0.49", f"moderate tendency to move in {SAME}"),
+    (-0.495, "-0.49", f"moderate tendency to move in {OPPOSITE}"),
+    (0.4951, "+0.50", f"strong tendency to move in {SAME}"),
+    (-0.4951, "-0.50", f"strong tendency to move in {OPPOSITE}"),
+    (0.50, "+0.50", f"strong tendency to move in {SAME}"),
+    (-0.50, "-0.50", f"strong tendency to move in {OPPOSITE}"),
+    (1.0, "+1.00", f"strong tendency to move in {SAME}"),
+    (-1.0, "-1.00", f"strong tendency to move in {OPPOSITE}"),
 ])
 def test_correlation_finding_classifies_the_displayed_coefficient(raw, display, classification):
     result = Correlation(raw, 12, pd.Period("2024-01"), pd.Period("2024-12"))
     finding = interpret(result, "Sample")
     assert f"r = {display}," in finding
     assert classification in finding
+    assert sum(level in finding for level in ("little", "weak", "moderate", "strong")) == 1

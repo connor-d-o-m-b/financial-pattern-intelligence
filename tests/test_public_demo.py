@@ -50,6 +50,11 @@ def test_public_demo_only_exposes_synthetic_workflows(monkeypatch):
     report = b64decode(re.search('data-fpi-report="([^"]+)"', buttons[0])[1]).decode()
     assert "locally generated synthetic observations" in report
     assert "r = +0.84" in report
+    findings = [node.value for node in app.markdown if "paired months" in node.value]
+    assert len(findings) == 2
+    assert "weak tendency to move in the same direction" in findings[0]
+    assert "strong tendency to move in the same direction" in findings[1]
+    assert all(finding in report for finding in findings)
     assert not app.get("download_button")
 
     app.radio[0].set_value("Portfolio Risk Intelligence").run()
