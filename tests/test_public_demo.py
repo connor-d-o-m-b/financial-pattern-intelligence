@@ -65,4 +65,10 @@ def test_public_demo_only_exposes_synthetic_workflows(monkeypatch):
     assert [r.label for r in app.radio] == ["Workspace"]
     assert not app.get("file_uploader")
     assert len(app.get("plotly_chart")) == 3
-    assert app.table[0].value.loc["Maximum drawdown"].tolist() == ["-17.38%", "-8.80%"]
+    assert app.table[0].value.loc["Maximum drawdown"].tolist() == ["-23.23%", "-17.49%"]
+    stress = [t.value for t in app.table if "Cumulative return" in t.value.index]
+    assert [t.loc["Cumulative return"].tolist() for t in stress[:2]] == [["-14.89%", "-10.90%"], ["-3.87%", "-1.38%"]]
+    assert [t.loc["Maximum drawdown"].tolist() for t in stress[:2]] == [["-16.54%", "-10.90%"], ["-6.33%", "-4.34%"]]
+    assert any("lowered by 11 percentage points" in node.value and "by 2. The magnitudes" in node.value
+               and "not historical market performance" in node.value
+               for node in app.get("html"))

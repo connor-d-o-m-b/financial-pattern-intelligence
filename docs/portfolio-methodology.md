@@ -39,7 +39,7 @@ Pearson correlations use the same monthly return sample as the two portfolios. C
 
 The signed share of portfolio variance contributed by asset *i* is `weight_i × (covariance matrix × weights)_i / portfolio variance`. Shares usually sum to 100%, and negative shares can reflect diversification in the observed sample. Variance shares are undefined if the portfolio variance is effectively zero. This is statistical attribution under the monthly target-weight model.
 
-For each stress scenario, both portfolios receive the same inclusive month interval. Cumulative returns compound over that interval, and drawdowns reset from the value immediately before the first scenario month. An incomplete scenario is marked outside coverage for both. The built-in synthetic demo uses separately labeled invented events.
+For each stress scenario, both portfolios receive the same inclusive month interval. Cumulative returns compound over that interval, and drawdowns reset from the value immediately before the first scenario month. An incomplete scenario is marked outside coverage for both. The built-in synthetic demo uses invented returns with deliberately introduced shocks. In 2008-09, 2008-10, and 2020-03 the equity fund's monthly return is lowered by 11 percentage points and the bond fund's by 2. Its two labeled windows span those months. The shock sizes and dates are illustrative. The results are not historical market performance, do not describe the 2008 financial crisis or the 2020 market decline, and are not forecasts.
 
 ## Architecture
 

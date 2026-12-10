@@ -12,7 +12,9 @@ from fpi.portfolio import (
     allocation, asset_correlations, concentration, drawdown_path, growth, performance, portfolio_returns,
     risk_shares, stress_result,
 )
-from fpi.portfolio_data import common_returns, demo_levels, read_levels
+from fpi.portfolio_data import (
+    DEMO_BOND_SHOCK, DEMO_EQUITY_SHOCK, DEMO_SHOCK_MONTHS, common_returns, demo_levels, read_levels,
+)
 
 NAMES = ("Portfolio A", "Portfolio B")
 COLORS = (SERIES_A, SERIES_B)
@@ -223,8 +225,17 @@ def render_diversification(assets, portfolios):
         st.caption("Blank cells indicate that correlation was undefined, for example when an asset's return was constant.")
 
 
+SYNTHETIC_STRESS = (
+    f"Invented data with deliberately introduced shocks: in {', '.join(DEMO_SHOCK_MONTHS[:-1])} and {DEMO_SHOCK_MONTHS[-1]}, "
+    f"the equity fund's monthly return was lowered by {-DEMO_EQUITY_SHOCK * 100:.0f} percentage points "
+    f"and the bond fund's by {-DEMO_BOND_SHOCK * 100:.0f}. "
+    "The magnitudes and dates are illustrative. These results are not historical market performance, "
+    "do not represent the 2008 financial crisis or the 2020 market decline, and are not forecasts."
+)
+
+
 def render_stress(returns, synthetic):
-    st.html(section("Stress testing", "The demo windows contain invented observations." if synthetic else
+    st.html(section("Stress testing", SYNTHETIC_STRESS if synthetic else
                     "Both portfolios are replayed over each complete event window with the same rebalancing rule."))
     windows = (
         (("Synthetic shock 1", "2008-09", "2009-03"), ("Synthetic shock 2", "2020-02", "2020-05"))

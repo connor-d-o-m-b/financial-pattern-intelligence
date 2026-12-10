@@ -34,13 +34,13 @@ Shorter windows react faster but they're noisier. A strong number from 12 months
 
 *Point at the executive overview.*
 
-If you only look at returns, they're almost identical: 3.25% against 3.31% a year. The risk is very different. A's volatility is 8.45%, B's is 4.74%. So B's Sharpe ratio, its return per unit of volatility, is 0.71 against 0.42. The risk-free rate is set to zero here, so Sharpe is simply return over volatility. I can change that in the settings.
+In this invented sample, A, the higher-equity mix, ended with the lower return, 1.80% a year against 2.36%, and more volatility, 8.97% against 5.14%. So B's Sharpe ratio, its return per unit of volatility, is 0.48 against 0.24. That's one made-up series, not a rule. With other data the equity-heavy mix can easily earn more.
 
-The deepest fall from a peak was about 17% for A and under 9% for B. But B took 19 months to climb back from its low, and A took 13. So the shallower drawdown wasn't the faster recovery, and I think that's worth showing a client honestly.
+The drawdown row separates them most. A fell about 23% from its peak and B about 17%, and A took 73 months to climb back from its low against B's 48. An annual return figure never shows you years underwater.
 
 *Open the Diversification tab.*
 
-The correlation matrix shows equity and bonds moved somewhat opposite in this sample, at −0.39. The variance table shows that in A, the equity fund drives more than 100% of the portfolio's variance. The bond fund's share is slightly negative, meaning it reduced total variance. So 70% of the money carried essentially all of the risk.
+The correlation matrix shows equity and bonds moved somewhat opposite in this sample, at −0.32. The variance table shows that in A, the equity fund drives more than 100% of the portfolio's variance. The bond fund's share is slightly negative, so 70% of the money carried essentially all of the risk.
 
 *Change A's equity to 60 and bonds to 35, press Enter.*
 
@@ -48,7 +48,7 @@ Every figure updates. The total has to equal 100%, and the tool won't calculate 
 
 *Open Stress testing.*
 
-These are two invented shock windows plus a custom period I can drag. They show how each allocation did over a specific stretch. With real data the same tables would show historical episodes like 2008 or 2022.
+I built two shocks into the invented data: in three chosen months, equity loses an extra 11 percentage points and bonds an extra 2. The dates and sizes are illustrative. This is not what happened in 2008 or 2020, and it's not a forecast. In the first window A fell about 15% and B about 11%. The full-period drawdown was deeper, because the invented decline continued after the window closed, so a fixed window shows only one slice of a bad period. With real data loaded locally, these tables replay actual historical periods.
 
 The main lesson for me was that a return number without volatility, drawdown and recovery next to it doesn't tell you much."
 
@@ -108,7 +108,7 @@ If it tends to move against the rest of the portfolio, adding it reduces total v
 Monthly rebalancing to fixed weights, no fees, taxes, trading costs or cash flows, and returns measured at month end. Real portfolios drift between rebalances and pay costs, so results would differ.
 
 **16. How do the stress tests work, and what are their limits?**
-Each window compounds the portfolio's monthly returns over a fixed set of months and measures the deepest drawdown inside it. They are historical replays, not forecasts or hypothetical shocks. In the public demo the windows are invented. A window outside the selected period isn't shown as a partial result.
+Each window compounds the portfolio's monthly returns over a fixed set of months and measures the deepest drawdown inside it. What the window contains depends on the data. With imported historical data it replays what actually happened in that period. In the public demo the data is invented, with deliberate shocks added: in 2008-09, 2008-10 and 2020-03, equity returns are lowered by 11 percentage points and bond returns by 2. Those results show how the calculation responds to a shock. They are not actual historical performance and not forecasts. Neither kind is a hypothetical scenario model. A window outside the selected period isn't shown as a partial result.
 
 **17. Where does the data come from?**
 The public demo generates synthetic data inside the browser. Locally, the market page can pull the S&P 500 and Treasury yields from FRED. The portfolio page accepts your own CSV of monthly total-return levels.
