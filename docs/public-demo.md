@@ -29,6 +29,18 @@ Open `http://127.0.0.1:8765/` in a modern browser. Use a fresh output directory 
 - Startup time and memory depend on network speed, cache, and device. Narrow Chromium viewports test layout, while physical phone performance depends on the device. Reopening or refreshing can reset interactive selections.
 - GitHub Pages has no app server to sleep. The published site limit is 1 GB, and the soft bandwidth limit is 100 GB per month. This is a public portfolio demonstration under the [GitHub Pages usage limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
 
+## Startup screen and early loading
+
+While Python starts, `public/index.html` shows a short introduction to the platform beside the three loading steps, an elapsed timer, and a retry button for failures. It also starts some downloads early:
+
+- **Preconnect** to `cdn.jsdelivr.net`, `pypi.org` and `files.pythonhosted.org`, the hosts the startup uses.
+- **Source Sans and Source Serif** (`assets/512f7db3dabc21be.woff2`, `assets/3c140978545d93ab.woff2`) are preloaded in the page head and declared with `font-display: swap`, so the introduction uses the dashboard's typefaces.
+- **First-render files** (`FIRST_RENDER_CHUNKS` and `FIRST_RENDER_FONTS` in the page script) are fetched at low priority while Python starts. Stlite otherwise requests about 2 MB of chart code and its icon font only after the first render. The list was measured from a real load.
+
+These names belong to the Stlite 1.13.0 build on jsDelivr. When upgrading Stlite, update the version in `index.html`, then load the demo with the browser's network panel open and copy the new file names: the two Source font files from `stlite.css`, and the chunk and font files requested after the "Run the first analysis" step starts. Stale names do not break the demo. The early fetches return 404 errors and Stlite downloads the files it needs as before, so only the speed-up is lost. A failed early fetch is not cached as a failure: Stlite requests the file again when it needs it.
+
+The demo installs `pandas`, `plotly` and `tzdata`. It does not install `requests`, because `fpi.data` imports it only inside `fetch_fred`, which the synthetic-only demo never calls.
+
 ## Compatibility verification
 
 The Chromium check exercised both workspaces, Plotly charts, allocation and date controls, risk-free settings, research findings, and the report download. The public setup uses inline choices for Treasury series and window length, and a browser-local download for the Python-generated text report. The test suite also checks that the static build packages the same Python sources and keeps live data and uploads out of the public workflow.

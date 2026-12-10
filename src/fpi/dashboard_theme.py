@@ -23,8 +23,9 @@ NEUTRAL_MID = "#F1F3F5"
 # Earlier names kept so existing imports continue to work.
 TEAL, INDIGO, MUTED, BORDER = SERIES_A, SERIES_B, SLATE, RULE
 
-SERIF = '"Source Serif 4", "Source Serif Pro", Georgia, serif'
-SANS = '"Source Sans 3", "Source Sans Pro", system-ui, sans-serif'
+# Family names as Streamlit 1.68 and Stlite 1.13 register their bundled variable fonts.
+SERIF = '"Source Serif", Georgia, serif'
+SANS = '"Source Sans", system-ui, sans-serif'
 
 PLOTLY_CONFIG = {"displayModeBar": False, "responsive": True}
 

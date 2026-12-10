@@ -10,12 +10,18 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://pypi.org" crossorigin>
     <link rel="preconnect" href="https://files.pythonhosted.org" crossorigin>
+    <!-- Stlite 1.13.0's own Source Sans and Source Serif files (the dashboard uses the same ones), so the
+         introduction is set in the design system's typefaces. Hashed names: update with the Stlite version. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/assets/512f7db3dabc21be.woff2">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/assets/3c140978545d93ab.woff2">
     <style>
+      @font-face { font-family: "Source Sans"; font-weight: 100 900; font-style: normal; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/assets/512f7db3dabc21be.woff2") format("woff2"); }
+      @font-face { font-family: "Source Serif"; font-weight: 100 900; font-style: normal; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/assets/3c140978545d93ab.woff2") format("woff2"); }
       :root {
         --ink: #15222f; --slate: #4f5f6e; --faint: #6b7a88; --rule: #d9e0e6; --rule-strong: #b9c4ce;
         --canvas: #f2f4f6; --surface: #fff; --navy: #1e3a5c; --alert: #8c2020;
-        --serif: "Source Serif 4", "Source Serif Pro", Georgia, serif;
-        --sans: "Source Sans 3", "Source Sans Pro", system-ui, sans-serif;
+        --serif: "Source Serif", Georgia, serif;
+        --sans: "Source Sans", system-ui, sans-serif;
       }
       body { margin: 0; color: var(--ink); background: var(--canvas); font: 1rem/1.5 var(--sans); }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -138,7 +144,7 @@
         "WidgetLabelHelpIconInline-I7izVCoM-DE6Vwe0n.js", "useField-CTk6itRA-D5QsWqMn.js", "withCalculatedWidth-CuWz_1Em-JLTlgZCh.js",
         "init-5BClRdiB-RgfWGqOM.js", "resolveDefaultExport-Cy5TTESD-DwtG3xcj.js",
       ];
-      const FIRST_RENDER_FONTS = ["assets/512f7db3dabc21be.woff2", "assets/c3a85cb444e9bde7.woff2"];
+      const FIRST_RENDER_FONTS = ["assets/c3a85cb444e9bde7.woff2"];  // Material Symbols, Streamlit's icon font
 
       const root = document.getElementById("app");
       const startup = document.getElementById("startup");
@@ -198,11 +204,9 @@
           link.fetchPriority = "low";
           document.head.append(link);
         }
-        for (const name of FIRST_RENDER_FONTS) {
-          const link = Object.assign(document.createElement("link"), { rel: "preload", as: "font", type: "font/woff2", href: STLITE + name, crossOrigin: "anonymous" });
-          link.fetchPriority = "low";
-          document.head.append(link);
-        }
+        // A font preload unused for seconds is discarded and refetched, so warm the HTTP cache instead.
+        // Optional: a failure is ignored and Stlite downloads the file itself.
+        for (const name of FIRST_RENDER_FONTS) fetch(STLITE + name, { priority: "low" }).catch(() => {});
       }
 
       root.addEventListener("click", (event) => {
