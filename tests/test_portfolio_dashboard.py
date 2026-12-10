@@ -36,8 +36,14 @@ def test_demo_comparison_validation_and_controls(monkeypatch):
     original = app.table[0].value.loc["Sharpe ratio", "Portfolio A"]
 
     risk_free = next(widget for widget in app.number_input if widget.label == "Annual risk-free rate (%)")
+    risk_return = next(item.value for item in app.markdown if item.value.startswith("Annualized return was"))
+    assert risk_return == (
+        "Annualized return was 3.25% for Portfolio A and 3.31% for Portfolio B, with annualized volatility of "
+        "8.45% and 4.74%. Sharpe ratios were 0.42 and 0.71 at a 0.00% annual risk-free rate."
+    )
     risk_free.set_value(5.0).run()
     assert float(app.table[0].value.loc["Sharpe ratio", "Portfolio A"]) < float(original)
+    assert any(item.value.endswith("at a 5.00% annual risk-free rate.") for item in app.markdown)
 
     app.number_input(key="portfolio-Synthetic demo-0-Equity fund").set_value(50.0).run()
     assert any("totaling 100%" in item.value for item in app.warning)

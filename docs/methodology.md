@@ -28,6 +28,8 @@ The period summary uses all complete pairs in the selected dates. Each rolling e
 | 0.30 to 0.49 | Moderate tendency |
 | 0.50 or above | Strong tendency |
 
+The sign needs care. The app correlates stock price returns with yield changes, not with bond returns. Treasury prices fall when yields rise, so a positive r means stock and Treasury prices tended to move in opposite directions, and a negative r means they tended to move together. The approximate link between yield and price changes depends on duration, so r on yield changes is not the same as r on bond returns.
+
 The cutoffs follow Cohen's conventional 0.10, 0.30, and 0.50 effect-size levels from the behavioral sciences. They are descriptive conventions chosen for this application, not universal or finance-specific standards, and other researchers use different cutoffs. Classifying the rounded value keeps the wording consistent with the number shown. Python's rounding uses the binary value, so for example 0.495 displays as +0.49 and is classified as moderate. These cutoffs are display conventions, with no claim of statistical significance. A short window can produce a strong coefficient by chance.
 
 The square of the coefficient, r², equals the proportion of sample variation explained by the fitted line in a simple linear regression with an intercept. For example, r = 0.17 gives r² ≈ 0.03 and r = 0.84 gives r² ≈ 0.71. r² describes in-sample fit. It does not establish causation, predictive reliability, or investment effectiveness. Correlation alone does not determine whether an asset is an effective portfolio hedge. Volatility, allocations, drawdowns, and changing market conditions also matter.

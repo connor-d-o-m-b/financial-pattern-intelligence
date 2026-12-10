@@ -30,12 +30,12 @@ On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1
 ## Sample analysis
 
 1. Start in **Synthetic demo** and keep the default 24-month window. For personal research with live inputs, choose **FRED historical data** and select the 10-year Treasury yield.
-2. Compare the selected-period correlation with the latest eligible rolling correlation. The findings panel shows the actual paired dates and number of observations used.
+2. Compare the selected-period correlation with the latest eligible rolling correlation. The findings panel shows the actual paired dates and number of observations used. A positive r means stock prices tended to rise when yields rose, which means stock and Treasury prices tended to move in opposite directions.
 3. Switch to the 2-year yield or change the window. Check how those choices change the values and the periods they describe.
 4. Hover over the charts to inspect the observation dates and each correlation window.
 5. Download the research summary to save the settings, results, sources, and limitations together.
 
-See the [calculation and data notes](docs/methodology.md) and [development roadmap](docs/roadmap.md).
+See the [calculation and data notes](docs/methodology.md), [development roadmap](docs/roadmap.md), and [demo guide](docs/demo-guide.md).
 
 ## Portfolio Risk Intelligence
 
