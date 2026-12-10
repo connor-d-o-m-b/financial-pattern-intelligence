@@ -6,7 +6,6 @@ from io import StringIO
 
 import numpy as np
 import pandas as pd
-import requests
 
 SERIES = {
     "SP500": "S&P 500 closing index",
@@ -51,6 +50,8 @@ def parse_fred_csv(content: str, series_id: str) -> pd.Series:
 def fetch_fred(series_id: str) -> Observations:
     if series_id not in SERIES:
         raise ValueError(f"Unsupported FRED series: {series_id}")
+    import requests  # imported here so the synthetic-only public demo need not install it
+
     try:
         response = requests.get(FRED_CSV, params={"id": series_id}, timeout=(5, 20))
         response.raise_for_status()

@@ -3,69 +3,156 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Explore market correlations and compare two hypothetical portfolios using synthetic data.">
+    <meta name="description" content="Interactive research tools for exploring historical market relationships and comparing the risks of hypothetical portfolios, using synthetic data.">
     <title>Financial Pattern Intelligence</title>
     <link rel="icon" href="data:,">
+    <!-- Hosts the startup talks to, warmed up before the first request needs them. -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://pypi.org" crossorigin>
+    <link rel="preconnect" href="https://files.pythonhosted.org" crossorigin>
+    <!-- Stlite 1.13.0's own Source Sans and Source Serif files (the dashboard uses the same ones), so the
+         introduction is set in the design system's typefaces. Hashed names: update with the Stlite version. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/assets/512f7db3dabc21be.woff2">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/assets/3c140978545d93ab.woff2">
     <style>
-      body { margin: 0; color: #15222f; background: #f2f4f6; font: 1rem/1.5 "Source Sans 3", "Source Sans Pro", system-ui, sans-serif; }
-      .startup { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 1rem; background: #f2f4f6; overflow: auto; }
+      @font-face { font-family: "Source Sans"; font-weight: 100 900; font-style: normal; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/assets/512f7db3dabc21be.woff2") format("woff2"); }
+      @font-face { font-family: "Source Serif"; font-weight: 100 900; font-style: normal; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/assets/3c140978545d93ab.woff2") format("woff2"); }
+      :root {
+        --ink: #15222f; --slate: #4f5f6e; --faint: #6b7a88; --rule: #d9e0e6; --rule-strong: #b9c4ce;
+        --canvas: #f2f4f6; --surface: #fff; --navy: #1e3a5c; --alert: #8c2020;
+        --serif: "Source Serif", Georgia, serif;
+        --sans: "Source Sans", system-ui, sans-serif;
+      }
+      body { margin: 0; color: var(--ink); background: var(--canvas); font: 1rem/1.5 var(--sans); }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+      .startup { position: fixed; inset: 0; z-index: 2147483000; display: flex; overflow: auto; background: var(--canvas); }
       .startup[hidden] { display: none; }
+      .startup-layout {
+        box-sizing: border-box; width: min(100%, 62rem); margin: auto; padding: clamp(1.25rem, 5vw, 3rem) clamp(1rem, 4vw, 2.5rem);
+        display: grid; gap: 1.5rem clamp(2rem, 5vw, 4rem); grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "brand" "lead" "status" "body";
+      }
+      @media (min-width: 52rem) {
+        .startup-layout {
+          grid-template-columns: minmax(0, 1.45fr) minmax(17rem, 1fr);
+          grid-template-areas: "brand brand" "lead status" "body status";
+          align-items: start;
+        }
+      }
+
+      .startup-brand { grid-area: brand; display: flex; align-items: center; gap: .6rem; margin: 0; padding-bottom: 1rem; border-bottom: 1px solid var(--rule); font: 600 1.05rem/1.2 var(--serif); letter-spacing: -.01em; }
+      .startup-lead { grid-area: lead; margin: 0; max-width: 34rem; font: 400 clamp(1.4rem, 3vw, 1.9rem)/1.3 var(--serif); letter-spacing: -.01em; }
+      .startup-body { grid-area: body; max-width: 34rem; }
+      .startup-body h2 { margin: 0 0 .4rem; font: 600 1.1rem/1.3 var(--serif); letter-spacing: -.01em; }
+      .startup-body p { margin: 0; color: var(--slate); }
+      .startup-body section + section { margin-top: 1.75rem; }
+      .startup-workspaces { margin: .25rem 0 0; display: grid; gap: .9rem; }
+      .startup-workspaces div { padding-left: .9rem; border-left: 2px solid var(--rule-strong); }
+      .startup-workspaces dt { font-weight: 600; }
+      .startup-workspaces dd { margin: .1rem 0 0; color: var(--slate); }
+      .startup-body .startup-fineprint { margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--rule); font-size: .9rem; color: var(--faint); }
+
       .startup-panel {
-        box-sizing: border-box; width: min(100%, 30rem); padding: clamp(1.25rem, 5vw, 2.25rem);
-        border: 1px solid #d9e0e6; border-top: 3px solid #1e3a5c; border-radius: 6px; background: #fff;
+        grid-area: status; box-sizing: border-box; padding: 1.25rem 1.35rem 1.35rem;
+        border: 1px solid var(--rule); border-top: 3px solid var(--navy); border-radius: 6px; background: var(--surface);
       }
-      .startup-brand { display: flex; align-items: center; gap: .6rem; margin: 0 0 1.25rem; font: 600 1.15rem/1.2 Georgia, serif; }
-      .startup-status { margin: 0 0 1rem; font-weight: 600; }
+      @media (min-width: 52rem) { .startup-panel { position: sticky; top: 1.5rem; } }
+      .startup-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0 0 1rem; }
+      .startup-status { margin: 0; font: 600 1rem/1.4 var(--sans); }
+      .startup-elapsed { margin: 0; color: var(--faint); font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
       .startup-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
-      .startup-steps li { display: flex; align-items: center; gap: .65rem; color: #6b7a88; }
+      .startup-steps li { display: flex; align-items: flex-start; gap: .65rem; color: var(--faint); }
       .startup-steps li::before {
-        content: ""; flex: none; box-sizing: border-box; width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid #b9c4ce;
+        content: ""; flex: none; box-sizing: border-box; width: 1.1rem; height: 1.1rem; margin-top: .2rem; border-radius: 50%; border: 2px solid var(--rule-strong);
       }
-      .startup-steps li[data-state="active"] { color: #15222f; font-weight: 600; }
-      .startup-steps li[data-state="active"]::before { border-color: #1e3a5c; border-right-color: transparent; animation: spin 1s linear infinite; }
-      .startup-steps li[data-state="done"] { color: #15222f; }
+      .startup-steps li[data-state="active"] { color: var(--ink); font-weight: 600; }
+      .startup-steps li[data-state="active"]::before { border-color: var(--navy); border-right-color: transparent; animation: spin 1s linear infinite; }
+      .startup-steps li[data-state="done"] { color: var(--ink); }
       .startup-steps li[data-state="done"]::before {
-        border-color: #1e3a5c; background: #1e3a5c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.5l4.5-5' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E") center/.8rem no-repeat;
+        border-color: var(--navy); background: var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.5l4.5-5' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E") center/.8rem no-repeat;
       }
-      .startup-steps li[data-state="failed"] { color: #8c2020; font-weight: 600; }
-      .startup-steps li[data-state="failed"]::before { border-color: #8c2020; content: "!"; display: grid; place-items: center; font-size: .7rem; }
-      .startup-note { margin: 1.1rem 0 0; color: #4f5f6e; font-size: .9rem; }
+      .startup-steps li[data-state="failed"] { color: var(--alert); font-weight: 600; }
+      .startup-steps li[data-state="failed"]::before { border-color: var(--alert); content: "!"; display: grid; place-items: center; font-size: .7rem; }
+      .startup-note { margin: 1.1rem 0 0; color: var(--slate); font-size: .9rem; }
       .startup-retry {
-        margin-top: 1rem; min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid #1e3a5c; border-radius: 4px;
-        background: #1e3a5c; color: #fff; font: 600 .95rem/1 inherit; cursor: pointer;
+        margin-top: 1rem; min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid var(--navy); border-radius: 4px;
+        background: var(--navy); color: #fff; font: 600 .95rem/1 var(--sans); cursor: pointer;
       }
       .startup-retry[hidden] { display: none; }
-      .startup-retry:focus-visible { outline: 2px solid #1e3a5c; outline-offset: 2px; }
+      .startup-retry:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
       @keyframes spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { .startup-steps li[data-state="active"]::before { animation: none; border-right-color: #1e3a5c; } }
+      @media (prefers-reduced-motion: reduce) { .startup-steps li[data-state="active"]::before { animation: none; border-right-color: var(--navy); } }
     </style>
   </head>
   <body>
-    <section class="startup" id="startup" aria-labelledby="startup-title">
-      <div class="startup-panel">
-        <p class="startup-brand" id="startup-title">
+    <main class="startup" id="startup" aria-labelledby="startup-title">
+      <div class="startup-layout">
+        <h1 class="startup-brand" id="startup-title">
           <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x=".5" y=".5" width="25" height="25" rx="4" fill="#1E3A5C"/><polyline points="5,17 10,12 14,15 21,7" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><line x1="5" y1="21" x2="21" y2="21" stroke="#ffffff88" stroke-width="1.5"/></svg>
           Financial Pattern Intelligence
-        </p>
-        <p id="startup-status" class="startup-status" role="status">Starting the analysis engine in your browser</p>
-        <ol class="startup-steps" id="startup-steps">
-          <li data-step="runtime" data-state="active">Download the Python runtime and dashboard files</li>
-          <li data-step="python">Start Python and install pandas and Plotly</li>
-          <li data-step="render">Run the first analysis</li>
-        </ol>
-        <p id="startup-note" class="startup-note">The first visit downloads Python and its data libraries, which usually takes 15 to 30 seconds. Later visits are faster. All data in this demo is synthetic.</p>
-        <button id="startup-retry" class="startup-retry" type="button" hidden>Try again</button>
-        <noscript><p>Enable JavaScript to run the Python dashboards in your browser.</p></noscript>
+        </h1>
+        <p class="startup-lead">Interactive research tools for exploring historical market relationships and comparing the risks of hypothetical portfolios.</p>
+
+        <section class="startup-panel" aria-labelledby="startup-status">
+          <div class="startup-head">
+            <h2 id="startup-status" class="startup-status">Preparing the dashboards</h2>
+            <p class="startup-elapsed"><span id="startup-seconds">0</span> s elapsed</p>
+          </div>
+          <ol class="startup-steps" id="startup-steps">
+            <li data-step="runtime" data-state="active">Download the Python runtime and dashboard files</li>
+            <li data-step="python">Start Python and install pandas and Plotly</li>
+            <li data-step="render">Run the first analysis</li>
+          </ol>
+          <p id="startup-note" class="startup-note">Everything runs in your browser. The first visit downloads about 40 MB of Python and data libraries; later visits reuse your browser's cache and start faster.</p>
+          <button id="startup-retry" class="startup-retry" type="button" hidden>Try again</button>
+          <noscript><p class="startup-note">Enable JavaScript to run the Python dashboards in your browser.</p></noscript>
+        </section>
+
+        <div class="startup-body">
+          <section aria-labelledby="startup-why">
+            <h2 id="startup-why">Why it matters</h2>
+            <p>Correlations, volatility, drawdowns and diversification shape how a portfolio behaves in different conditions. These tools let analysts examine them side by side, using the historical record.</p>
+          </section>
+          <section aria-labelledby="startup-explore">
+            <h2 id="startup-explore">What you can explore</h2>
+            <dl class="startup-workspaces">
+              <div><dt>Market Research</dt><dd>Equity returns, Treasury yield changes and the rolling correlation between them.</dd></div>
+              <div><dt>Portfolio Risk Intelligence</dt><dd>Two hypothetical portfolios compared on performance, risk, diversification and historical stress periods.</dd></div>
+            </dl>
+          </section>
+          <p class="startup-fineprint">All data in this demo is synthetic. Historical patterns describe the past; they do not predict future returns.</p>
+        </div>
       </div>
-    </section>
+    </main>
     <div id="app" aria-busy="true" inert></div>
-    <p id="fpi-live" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></p>
+    <p id="fpi-live" class="sr-only" role="status"></p>
     <script type="module">
+      const STLITE = "https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/";
+      // Files Stlite 1.13.0 requests only after Python renders the first page (measured). Fetching them
+      // while Python starts takes them off the end of the wait. Hashed names: update with the Stlite version.
+      const FIRST_RENDER_CHUNKS = [
+        "PlotlyChart-DyHG3qrH-3LfEWNG1.js", "styled-components-CbzuL0QZ-CMDS1Zzb.js", "formatMoment-CSglijqE-CLNAZo60.js",
+        "numbro-CDdPhOTG-DxyjbVho.js", "Html-D7Lliyew-DfFRhpA5.js", "Slider-lqQ7i_Um-B0aBAL-U.js", "time-p2i1Qn9v-DHn9xThp.js",
+        "Radio-CwCl_W8k-BBTYXU5X.js", "string-BvOnLx8K-Bkf46svM.js", "Metric-DLIHQgKw-Boyj47x-.js", "cubic-Dir1Ko---iATDxDrW.js",
+        "defaultLocale-2bEbhetO-BqTiyfKV.js", "linear-CJvvCWKw-CScc6C1E.js", "index-CtOUUcfI-BNzcpCZH.js",
+        "sprintfjs-BQm_ed5r-c9COYsrn.js", "useFormValidation-Dwtr60tj-DdJfVIyz.js", "useBasicWidgetState-Ctyx82Yw-GDhlvHO2.js",
+        "withFullScreenWrapper-CIlNVPg4-CicdftOO.js", "formatNumber-DNRmvnH9-Dcv1jVv_.js", "styled-components-dmsk7jA2-BSPptw6Y.js",
+        "ordinal-DkyryJlW-BjyqIXzL.js", "value-Fb9HFOxE-DFVErHT9.js", "useSlot-BykI9L1A-C_z3mxJs.js", "zoom-C9yGXsgU-dSlEJ8_u.js",
+        "WidgetLabel-BZd23V9l-BNq0uiXz.js", "useFormReset-CLd7i5GA-CbLhk_25.js", "range-DdOGybNB-C8q1xuHf.js",
+        "WidgetLabelHelpIcon-C-Idboo2-MjhlemfT.js", "threshold-je-9V4hw-bcZ-haq3.js", "colors-BD7LS4qt-JA4VA4CW.js",
+        "WidgetLabelHelpIconInline-I7izVCoM-DE6Vwe0n.js", "useField-CTk6itRA-D5QsWqMn.js", "withCalculatedWidth-CuWz_1Em-JLTlgZCh.js",
+        "init-5BClRdiB-RgfWGqOM.js", "resolveDefaultExport-Cy5TTESD-DwtG3xcj.js",
+      ];
+      const FIRST_RENDER_FONTS = ["assets/c3a85cb444e9bde7.woff2"];  // Material Symbols, Streamlit's icon font
+
       const root = document.getElementById("app");
       const startup = document.getElementById("startup");
       const status = document.getElementById("startup-status");
+      const seconds = document.getElementById("startup-seconds");
       const note = document.getElementById("startup-note");
       const retry = document.getElementById("startup-retry");
+      const live = document.getElementById("fpi-live");
       const started = performance.now();
       let current = "runtime";
       function step(name) {
@@ -73,38 +160,53 @@
         const index = items.findIndex((item) => item.dataset.step === name);
         items.forEach((item, i) => { item.dataset.state = i < index ? "done" : i === index ? "active" : ""; });
         current = name;
+        live.textContent = `Step ${index + 1} of ${items.length}: ${items[index].textContent}`;
       }
+      // The elapsed counter sits outside the live region so screen readers are not interrupted every second.
       const ticker = setInterval(() => {
-        const seconds = Math.round((performance.now() - started) / 1000);
-        status.textContent = `Starting the analysis engine in your browser (${seconds} s)`;
-        if (seconds === 45) note.textContent = "Still working. A slow connection or device can take a minute or more on the first visit.";
+        const elapsed = Math.round((performance.now() - started) / 1000);
+        seconds.textContent = elapsed;
+        if (elapsed === 45) note.textContent = "Still working. A slow connection or device can take a minute or more on the first visit.";
       }, 1000);
-      const pendingMessage = ticker;
       retry.addEventListener("click", () => location.reload());
       const observer = new MutationObserver(() => {
-        if (root.querySelector('[data-testid="stException"]')) {
+        // stException: the app raised. Toastify error: Stlite could not boot (e.g. a package failed to install).
+        if (root.querySelector('[data-testid="stException"], .Toastify__toast--error')) {
           showStartupError();
         } else if (current === "python" && root.querySelector(".st-key-topbar")) {
           step("render");
         } else if (root.querySelector('input[type="radio"]:checked') && root.querySelector(".js-plotly-plot .main-svg")) {
           observer.disconnect();
-          clearInterval(pendingMessage);
+          clearInterval(ticker);
           root.setAttribute("aria-busy", "false");
           root.inert = false;
           startup.hidden = true;
+          live.textContent = "The dashboards are ready.";
         }
       });
 
       function showStartupError() {
         observer.disconnect();
-        clearInterval(pendingMessage);
+        clearInterval(ticker);
         root.setAttribute("aria-busy", "false");
         const active = document.querySelector('#startup-steps li[data-state="active"]');
         if (active) active.dataset.state = "failed";
-        status.textContent = "The demo could not start.";
+        status.textContent = "The demo could not start";
         note.textContent = "The step marked with ! did not finish. Check your internet connection, then try again.";
+        live.textContent = "The demo could not start. The step marked with an exclamation mark did not finish. Check your internet connection, then try again.";
         retry.hidden = false;
         retry.focus();
+      }
+
+      function preloadFirstRender() {
+        for (const name of FIRST_RENDER_CHUNKS) {
+          const link = Object.assign(document.createElement("link"), { rel: "modulepreload", href: STLITE + name });
+          link.fetchPriority = "low";
+          document.head.append(link);
+        }
+        // A font preload unused for seconds is discarded and refetched, so warm the HTTP cache instead.
+        // Optional: a failure is ignored and Stlite downloads the file itself.
+        for (const name of FIRST_RENDER_FONTS) fetch(STLITE + name, { priority: "low" }).catch(() => {});
       }
 
       root.addEventListener("click", (event) => {
@@ -123,20 +225,20 @@
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         button.dataset.state = "done";
-        document.getElementById("fpi-live").textContent = "Research summary downloaded as fpi-research-summary.txt";
+        live.textContent = "Research summary downloaded as fpi-research-summary.txt";
         setTimeout(() => { delete button.dataset.state; }, 4000);
       });
       try {
         const stylesheet = document.createElement("link");
         stylesheet.rel = "stylesheet";
-        stylesheet.href = "https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.css";
+        stylesheet.href = STLITE + "stlite.css";
         const stylesReady = new Promise((resolve, reject) => {
           stylesheet.addEventListener("load", resolve, { once: true });
           stylesheet.addEventListener("error", reject, { once: true });
         });
         document.head.append(stylesheet);
         const [{ mount }, response] = await Promise.all([
-          import("https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.js"),
+          import(STLITE + "stlite.js"),
           fetch("./app.json"),
           stylesReady,
         ]);
@@ -148,8 +250,9 @@
           entrypoint: "streamlit_app.py",
           files,
           env: { FPI_PUBLIC_DEMO: "1" },
-          requirements: ["pandas", "requests", "plotly==6.9.0", "tzdata"],
+          requirements: ["pandas", "plotly==6.9.0", "tzdata"],
         }, root);
+        preloadFirstRender();
       } catch (error) {
         showStartupError();
         console.error(error);
