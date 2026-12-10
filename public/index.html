@@ -7,84 +7,88 @@
     <title>Financial Pattern Intelligence</title>
     <link rel="icon" href="data:,">
     <style>
-      body { margin: 0; color: #172a3d; background: #f5f8fa; font: 1rem/1.5 system-ui, sans-serif; }
-      .startup {
-        position: fixed;
-        inset: 0;
-        z-index: 10000;
-        display: grid;
-        place-items: center;
-        padding: 1rem;
-        background: #f5f8fa;
-        overflow: auto;
-      }
+      body { margin: 0; color: #15222f; background: #f2f4f6; font: 1rem/1.5 "Source Sans 3", "Source Sans Pro", system-ui, sans-serif; }
+      .startup { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 1rem; background: #f2f4f6; overflow: auto; }
       .startup[hidden] { display: none; }
       .startup-panel {
-        box-sizing: border-box;
-        width: min(100%, 32rem);
-        padding: clamp(1.25rem, 5vw, 2.5rem);
-        border: 1px solid #d8e3ec;
-        border-radius: .75rem;
-        background: #fff;
+        box-sizing: border-box; width: min(100%, 30rem); padding: clamp(1.25rem, 5vw, 2.25rem);
+        border: 1px solid #d9e0e6; border-top: 3px solid #1e3a5c; border-radius: 6px; background: #fff;
       }
-      .startup-panel h1 {
-        margin: 0 0 .65rem;
-        font-size: clamp(1.5rem, 4vw, 2rem);
-        line-height: 1.2;
-        letter-spacing: -.035em;
+      .startup-brand { display: flex; align-items: center; gap: .6rem; margin: 0 0 1.25rem; font: 600 1.15rem/1.2 Georgia, serif; }
+      .startup-status { margin: 0 0 1rem; font-weight: 600; }
+      .startup-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+      .startup-steps li { display: flex; align-items: center; gap: .65rem; color: #6b7a88; }
+      .startup-steps li::before {
+        content: ""; flex: none; box-sizing: border-box; width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid #b9c4ce;
       }
-      .startup-status { margin: 0 0 .75rem; font-weight: 600; }
-      .startup-note { margin: .75rem 0 0; color: #465d72; font-size: .9rem; }
-      .startup-track {
-        position: relative;
-        height: .3rem;
-        border-radius: 1rem;
-        background: #e3f1ee;
-        overflow: hidden;
+      .startup-steps li[data-state="active"] { color: #15222f; font-weight: 600; }
+      .startup-steps li[data-state="active"]::before { border-color: #1e3a5c; border-right-color: transparent; animation: spin 1s linear infinite; }
+      .startup-steps li[data-state="done"] { color: #15222f; }
+      .startup-steps li[data-state="done"]::before {
+        border-color: #1e3a5c; background: #1e3a5c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.5l4.5-5' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E") center/.8rem no-repeat;
       }
-      .startup-track span {
-        position: absolute;
-        inset-block: 0;
-        width: 30%;
-        border-radius: inherit;
-        background: #146d61;
-        animation: loading 1.65s ease-in-out infinite alternate;
+      .startup-steps li[data-state="failed"] { color: #8c2020; font-weight: 600; }
+      .startup-steps li[data-state="failed"]::before { border-color: #8c2020; content: "!"; display: grid; place-items: center; font-size: .7rem; }
+      .startup-note { margin: 1.1rem 0 0; color: #4f5f6e; font-size: .9rem; }
+      .startup-retry {
+        margin-top: 1rem; min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid #1e3a5c; border-radius: 4px;
+        background: #1e3a5c; color: #fff; font: 600 .95rem/1 inherit; cursor: pointer;
       }
-      .startup-retry { display: inline-block; margin-top: 1rem; color: #146d61; }
-      .startup-retry[hidden], .startup-track[hidden] { display: none; }
-      @keyframes loading { from { transform: translateX(0); } to { transform: translateX(233%); } }
-      @media (prefers-reduced-motion: reduce) {
-        .startup-track span { animation: none; }
-      }
+      .startup-retry[hidden] { display: none; }
+      .startup-retry:focus-visible { outline: 2px solid #1e3a5c; outline-offset: 2px; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .startup-steps li[data-state="active"]::before { animation: none; border-right-color: #1e3a5c; } }
     </style>
   </head>
   <body>
     <section class="startup" id="startup" aria-labelledby="startup-title">
       <div class="startup-panel">
-        <h1 id="startup-title">Financial Pattern Intelligence</h1>
-        <p id="startup-status" class="startup-status" role="status">Loading the financial analytics engine in your browser…</p>
-        <div id="startup-track" class="startup-track" aria-hidden="true"><span></span></div>
-        <p id="startup-note" class="startup-note">The first visit downloads Python and the charting libraries. This demo uses synthetic data.</p>
-        <a id="startup-retry" class="startup-retry" href="" hidden>Reload the demo</a>
+        <p class="startup-brand" id="startup-title">
+          <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x=".5" y=".5" width="25" height="25" rx="4" fill="#1E3A5C"/><polyline points="5,17 10,12 14,15 21,7" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><line x1="5" y1="21" x2="21" y2="21" stroke="#ffffff88" stroke-width="1.5"/></svg>
+          Financial Pattern Intelligence
+        </p>
+        <p id="startup-status" class="startup-status" role="status">Starting the analysis engine in your browser</p>
+        <ol class="startup-steps" id="startup-steps">
+          <li data-step="runtime" data-state="active">Download the Python runtime and dashboard files</li>
+          <li data-step="python">Start Python and install pandas and Plotly</li>
+          <li data-step="render">Run the first analysis</li>
+        </ol>
+        <p id="startup-note" class="startup-note">The first visit downloads Python and its data libraries, which usually takes 15 to 30 seconds. Later visits are faster. All data in this demo is synthetic.</p>
+        <button id="startup-retry" class="startup-retry" type="button" hidden>Try again</button>
         <noscript><p>Enable JavaScript to run the Python dashboards in your browser.</p></noscript>
       </div>
     </section>
     <div id="app" aria-busy="true" inert></div>
+    <p id="fpi-live" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></p>
     <script type="module">
       const root = document.getElementById("app");
       const startup = document.getElementById("startup");
       const status = document.getElementById("startup-status");
       const note = document.getElementById("startup-note");
       const retry = document.getElementById("startup-retry");
-      const pendingMessage = setTimeout(() => {
-        note.textContent = "Still loading. The first visit can take longer on a slow connection or device.";
-      }, 45000);
+      const started = performance.now();
+      let current = "runtime";
+      function step(name) {
+        const items = [...document.querySelectorAll("#startup-steps li")];
+        const index = items.findIndex((item) => item.dataset.step === name);
+        items.forEach((item, i) => { item.dataset.state = i < index ? "done" : i === index ? "active" : ""; });
+        current = name;
+      }
+      const ticker = setInterval(() => {
+        const seconds = Math.round((performance.now() - started) / 1000);
+        status.textContent = `Starting the analysis engine in your browser (${seconds} s)`;
+        if (seconds === 45) note.textContent = "Still working. A slow connection or device can take a minute or more on the first visit.";
+      }, 1000);
+      const pendingMessage = ticker;
+      retry.addEventListener("click", () => location.reload());
       const observer = new MutationObserver(() => {
         if (root.querySelector('[data-testid="stException"]')) {
           showStartupError();
+        } else if (current === "python" && root.querySelector(".st-key-topbar")) {
+          step("render");
         } else if (root.querySelector('input[type="radio"]:checked') && root.querySelector(".js-plotly-plot .main-svg")) {
           observer.disconnect();
-          clearTimeout(pendingMessage);
+          clearInterval(pendingMessage);
           root.setAttribute("aria-busy", "false");
           root.inert = false;
           startup.hidden = true;
@@ -93,12 +97,14 @@
 
       function showStartupError() {
         observer.disconnect();
-        clearTimeout(pendingMessage);
+        clearInterval(pendingMessage);
         root.setAttribute("aria-busy", "false");
+        const active = document.querySelector('#startup-steps li[data-state="active"]');
+        if (active) active.dataset.state = "failed";
         status.textContent = "The demo could not start.";
-        note.textContent = "Check your internet connection, then reload to try again.";
-        document.getElementById("startup-track").hidden = true;
+        note.textContent = "The step marked with ! did not finish. Check your internet connection, then try again.";
         retry.hidden = false;
+        retry.focus();
       }
 
       root.addEventListener("click", (event) => {
@@ -116,6 +122,9 @@
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+        button.dataset.state = "done";
+        document.getElementById("fpi-live").textContent = "Research summary downloaded as fpi-research-summary.txt";
+        setTimeout(() => { delete button.dataset.state; }, 4000);
       });
       try {
         const stylesheet = document.createElement("link");
@@ -132,10 +141,12 @@
           stylesReady,
         ]);
         if (!response.ok) throw new Error("Could not retrieve the application files.");
+        const files = await response.json();
+        step("python");
         observer.observe(root, { childList: true, subtree: true });
         mount({
           entrypoint: "streamlit_app.py",
-          files: await response.json(),
+          files,
           env: { FPI_PUBLIC_DEMO: "1" },
           requirements: ["pandas", "requests", "plotly==6.9.0", "tzdata"],
         }, root);

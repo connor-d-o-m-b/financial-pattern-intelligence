@@ -4,7 +4,10 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from fpi.dashboard_theme import INDIGO, TEAL, style_chart
+from fpi.dashboard_theme import (
+    NAVY, NEUTRAL_MID, PLOTLY_CONFIG, SERIES_A, SERIES_B, allocation_bars, lead, page_header, rail_title, section,
+    style_chart,
+)
 from fpi.portfolio import (
     allocation, asset_correlations, concentration, drawdown_path, growth, performance, portfolio_returns,
     risk_shares, stress_result,
@@ -12,7 +15,7 @@ from fpi.portfolio import (
 from fpi.portfolio_data import common_returns, demo_levels, read_levels
 
 NAMES = ("Portfolio A", "Portfolio B")
-COLORS = (TEAL, INDIGO)
+COLORS = (SERIES_A, SERIES_B)
 LINE_STYLES = ("solid", "dash")
 HISTORICAL_WINDOWS = (
     ("Global financial crisis", "2007-10", "2009-03"),
@@ -22,24 +25,36 @@ HISTORICAL_WINDOWS = (
 
 
 def build_weights(assets, source):
-    columns = st.columns(2)
-    portfolios = []
-    for index, (name, column) in enumerate(zip(NAMES, columns)):
-        with column, st.container(border=True):
-            st.subheader(name)
-            defaults = ([70., 25., 5.], [40., 50., 10.])[index] if source == "Synthetic demo" and len(assets) == 3 else [100.] + [0.] * (len(assets) - 1)
-            weights = {
-                asset: st.number_input(
-                    f"{asset} (%)", min_value=0., max_value=100., value=default,
-                    step=1., format="%.2f", key=f"portfolio-{source}-{index}-{asset}",
+    """Target weights for both portfolios, entered as a grid. Invalid totals are reported, never rescaled."""
+    synthetic_defaults = source == "Synthetic demo" and len(assets) == 3
+    st.html('<div class="fpi-alloc-head"><span>Asset</span><span><i class="fpi-swatch a"></i> A (%)</span>'
+            '<span><i class="fpi-swatch b"></i> B (%)</span></div>')
+    entered = ({}, {})
+    with st.container(key="alloc"):
+        for row, asset in enumerate(assets):
+            label_col, *inputs = st.columns([1.25, 1, 1], vertical_alignment="center")
+            label_col.markdown(asset)
+            for index, column in enumerate(inputs):
+                default = ([70., 25., 5.], [40., 50., 10.])[index][row] if synthetic_defaults else (100. if row == 0 else 0.)
+                entered[index][asset] = column.number_input(
+                    f"{NAMES[index]} {asset} (%)", min_value=0., max_value=100., value=default,
+                    step=1., format="%.2f", key=f"portfolio-{source}-{index}-{asset}", label_visibility="collapsed",
                 )
-                for asset, default in zip(assets, defaults)
-            }
-            st.caption(f"Total allocation {sum(weights.values()):.2f}%")
-            try:
-                portfolios.append(allocation(weights))
-            except ValueError as error:
-                st.warning(str(error))
+    totals = [sum(weights.values()) for weights in entered]
+    status = []
+    for total in totals:
+        gap = 100 - total
+        if abs(gap) < 1e-9:
+            status.append(f'<span class="fpi-ok">{total:.2f}% ✓</span>')
+        else:
+            status.append(f'<span class="fpi-bad">{total:.2f}% ✕ {abs(gap):.2f} {"short" if gap > 0 else "over"}</span>')
+    st.html(f'<div class="fpi-alloc-total" aria-live="polite"><span>Total</span>{"".join(status)}</div>')
+    portfolios = []
+    for name, weights, total in zip(NAMES, entered, totals):
+        try:
+            portfolios.append(allocation(weights))
+        except ValueError as error:
+            st.warning(f"{name} totals {total:.2f}%. {error} Weights are not rescaled automatically.")
     return portfolios
 
 
@@ -66,7 +81,7 @@ def performance_table(results):
     st.table(pd.DataFrame(table, index=[
         "Annualized return", "Annualized volatility", "Sharpe ratio",
         "Maximum drawdown", "Recovery from trough",
-    ]), border="horizontal")
+    ]))
 
 
 def finding_text(results):
@@ -114,22 +129,24 @@ def finding_text(results):
 
 def render_paths(returns, results):
     for title, percent in (("Drawdown from prior peak", True), ("Cumulative growth", False)):
-        st.subheader(title)
-        st.caption("Percent below each portfolio’s prior peak." if percent else
-                   "Growth index starts at 100 immediately before the first return month.")
+        st.html(section(title, "Percent below each portfolio’s prior peak. Solid line: Portfolio A. Dashed line: Portfolio B." if percent else
+                        "Growth index starts at 100 immediately before the first return month."))
         fig = go.Figure()
         for name, color, dash in zip(NAMES, COLORS, LINE_STYLES):
             wealth = growth(returns[name])
             values = drawdown_path(wealth) if percent else wealth * 100
             fig.add_scatter(
                 x=values.index.to_timestamp("M"), y=values, name=name,
-                mode="lines", line=dict(color=color, width=2.3, dash=dash),
+                mode="lines", line=dict(color=color, width=2, dash=dash),
                 hovertemplate="%{y:.2%}" if percent else "%{y:,.2f}",
             )
         style_chart(fig, height=292, legend=True)
         fig.update_layout(hovermode="x unified")
         fig.update_yaxes(tickformat=".0%" if percent else ",.0f")
-        st.plotly_chart(fig, width="stretch", theme=None)
+        if not percent:
+            fig.add_hline(y=100, line_width=1, line_color="#6B7A88", annotation_text="Start 100",
+                          annotation_position="bottom left", annotation_font=dict(size=11, color="#4F5F6E"))
+        st.plotly_chart(fig, width="stretch", theme=None, config=PLOTLY_CONFIG)
         if percent:
             with st.expander("Drawdown and recovery dates"):
                 for name, result in zip(NAMES, results):
@@ -138,11 +155,10 @@ def render_paths(returns, results):
                         st.write(f"{name} had no drawdown.")
                     else:
                         end = f"recovered {dd.recovery}" if dd.recovery else "unrecovered at sample end"
-                        st.write(f"{name} · Peak {dd.peak} · Trough {dd.trough} · {end}")
+                        st.write(f"{name}: peak {dd.peak}, trough {dd.trough}, {end}.")
 
 
 def render_diversification(assets, portfolios):
-    st.subheader("Diversification")
     measures = {}
     contributions = {}
     for name, weights in zip(NAMES, portfolios):
@@ -156,37 +172,35 @@ def render_diversification(assets, portfolios):
         ]
     concentration_col, risk_col = st.columns(2)
     with concentration_col:
-        st.markdown("**Allocation concentration**")
-        st.dataframe(pd.DataFrame(measures, index=[
+        st.html(section("Allocation concentration"))
+        st.table(pd.DataFrame(measures, index=[
             "Largest weight", "Sum of squared weights", "Effective holdings",
-        ]), width="stretch")
+        ]))
         st.caption("Effective holdings is the number of equally weighted positions with the same concentration.")
     with risk_col:
-        st.markdown("**Share of portfolio variance**")
-        st.dataframe(pd.DataFrame(contributions, index=assets.columns), width="stretch")
+        st.html(section("Share of portfolio variance"))
+        st.table(pd.DataFrame(contributions, index=assets.columns))
         st.caption("A negative share indicates the holding reduced variance in this sample. Portfolio variance near zero makes shares unavailable.")
 
-    st.markdown("**Asset return correlations**")
+    st.html(section("Asset return correlations", "Blue cells moved together; violet cells moved in opposite directions. Values are printed in each cell."))
     corr = asset_correlations(assets)
     fig = go.Figure(go.Heatmap(
         z=corr.to_numpy(), x=corr.columns, y=corr.index, zmin=-1, zmax=1, zmid=0,
-        colorscale=[[0, INDIGO], [.5, "#F7F9FA"], [1, TEAL]],
+        colorscale=[[0, "#6E4A8E"], [.5, NEUTRAL_MID], [1, NAVY]],
         texttemplate="%{z:.2f}", hovertemplate="%{x} and %{y}<br>r = %{z:.2f}<extra></extra>",
     ))
     fig.update_yaxes(autorange="reversed")
     style_chart(fig, height=max(300, len(corr) * 32 + 125))
-    st.plotly_chart(fig, width="stretch", theme=None)
+    fig.update_traces(colorbar=dict(thickness=10, tickvals=[-1, 0, 1], outlinewidth=0))
+    st.plotly_chart(fig, width="stretch", theme=None, config=PLOTLY_CONFIG)
     with st.expander("Correlation matrix as a table"):
         st.dataframe(corr.round(3), width="stretch")
         st.caption("Blank cells indicate that correlation was undefined, for example when an asset's return was constant.")
 
 
 def render_stress(returns, synthetic):
-    st.subheader("Stress testing")
-    st.caption(
-        "The demo windows contain invented observations." if synthetic else
-        "Both portfolios are replayed over each complete event window with the same rebalancing rule."
-    )
+    st.html(section("Stress testing", "The demo windows contain invented observations." if synthetic else
+                    "Both portfolios are replayed over each complete event window with the same rebalancing rule."))
     windows = (
         (("Synthetic shock 1", "2008-09", "2009-03"), ("Synthetic shock 2", "2020-02", "2020-05"))
         if synthetic else HISTORICAL_WINDOWS
@@ -205,22 +219,19 @@ def render_stress(returns, synthetic):
         if len(comparison) < len(NAMES):
             st.caption("Outside shared coverage.")
             continue
-        st.dataframe(
-            pd.DataFrame(comparison, index=["Cumulative return", "Maximum drawdown"]),
-            width="stretch",
-            column_config={name: st.column_config.TextColumn(width=100) for name in NAMES},
-        )
+        st.table(pd.DataFrame(comparison, index=["Cumulative return", "Maximum drawdown"]))
     st.caption("Scenario drawdowns start from the value immediately before the first scenario month. Preset windows are measured only when fully covered by the selected analysis period.")
 
 
 def render(*, public_demo=False):
-    st.title("Portfolio Risk Intelligence")
-    results_area = st.container(key="portfolio_overview")
-    research_finding = st.container(key="portfolio_finding")
-    setup_label = "Portfolio setup · allocations, dates, and risk-free rate" if public_demo else (
-        "Portfolio setup · data, allocations, dates, and risk-free rate"
-    )
-    with st.expander(setup_label):
+    st.html(page_header(
+        "Portfolio Risk Intelligence",
+        "Compare two hypothetical allocations on return, volatility, drawdown, diversification, and stress periods.",
+    ))
+    rail_col, main = st.container(key="layout").columns([1, 3], gap="large")
+    results_area = main.container(key="portfolio_overview")
+    with rail_col, st.container(key="rail"):
+        st.html(rail_title("Portfolio settings", "Each portfolio must total exactly 100%. Results update when a value is committed."))
         source = "Synthetic demo" if public_demo else st.radio(
             "Total-return data", ["Synthetic demo", "Import total-return CSV"], horizontal=True,
         )
@@ -228,25 +239,26 @@ def render(*, public_demo=False):
         if synthetic:
             levels = demo_levels()
         else:
-            st.write("Use licensed, completed month-end total-return levels with distributions reinvested and all assets in the same currency. Upload asset-level observations only.")
+            st.caption("Use licensed, completed month-end total-return levels with distributions reinvested and all assets in the same currency. Upload asset-level observations only.")
             upload = st.file_uploader("Monthly total-return levels", type=["csv"])
             provenance = st.text_input("Data provider and as-of date", placeholder="Provider name, YYYY-MM-DD")
             if upload is None or not provenance.strip():
-                results_area.info("Add a total-return CSV and source in Portfolio setup to start the comparison.")
+                results_area.info("To start the comparison, add a total-return CSV and its source in Portfolio settings.")
                 return
             try:
                 levels = read_levels(upload.getvalue())
             except ValueError as error:
-                results_area.error(str(error))
+                results_area.error(f"{error} Fix the file and upload it again.")
                 return
 
-        assets = st.multiselect("Assets available to the portfolio builders", list(levels.columns), default=list(levels.columns[:3]))
+        assets = st.multiselect("Assets", list(levels.columns), default=list(levels.columns[:3]))
         if not assets:
-            results_area.info("Choose at least one asset in Portfolio setup.")
+            results_area.info("Choose at least one asset in Portfolio settings.")
             return
+        st.html('<p class="fpi-rail-title" style="font-size:.95rem;margin-top:.25rem">Target weights</p>')
         portfolios = build_weights(assets, source)
         if len(portfolios) != 2:
-            results_area.warning("Both allocations must total 100%. Adjust the weights in Portfolio setup.")
+            results_area.warning("Both allocations must total 100% before results are shown. Adjust the weights in Portfolio settings.")
             return
         holdings = list(dict.fromkeys(asset for weights in portfolios for asset in weights.index))
         try:
@@ -256,62 +268,66 @@ def render(*, public_demo=False):
             return
 
         available = coverage.returns
-        month_col, rate_col = st.columns([2, 1])
         choices = list(available.index.astype(str))
-        start, end = month_col.select_slider("Portfolio analysis period", options=choices, value=(choices[0], choices[-1]))
-        risk_free = rate_col.number_input("Annual risk-free rate (%)", min_value=-99., max_value=100., value=0., step=.25)
+        start, end = st.select_slider("Portfolio analysis period", options=choices, value=(choices[0], choices[-1]))
+        st.caption(f"Available shared coverage {choices[0]} to {choices[-1]}")
+        risk_free = st.number_input("Annual risk-free rate (%)", min_value=-99., max_value=100., value=0., step=.25)
 
     sample = available.loc[start:end]
     if len(sample) < 2:
-        results_area.warning("In Portfolio setup, select at least two months for the risk calculations.")
+        results_area.warning("In Portfolio settings, select at least two months for the risk calculations.")
         return
 
     comparison = pd.DataFrame({name: portfolio_returns(sample, weights) for name, weights in zip(NAMES, portfolios)})
     results = [performance(comparison[name], risk_free / 100) for name in NAMES]
 
     with results_area:
-        label = "Synthetic demo" if synthetic else "Imported total-return data"
-        st.html(f'<span class="fpi-source">{label}</span>')
+        with st.container(key="context"):
+            st.caption(f"**Data** {'Synthetic demo' if synthetic else 'Imported total-return data'}")
+            st.caption(f"**Period** {start} to {end}, {len(sample)} monthly returns")
+            st.caption(f"**Rebalancing** Monthly")
+            st.caption(f"**Risk-free rate** {risk_free:.2f}% a year")
         if not synthetic:
             st.caption(f"User-reported source and as-of date: {provenance.strip()}")
-        st.caption(f"Shared analysis period {start} to {end} · {len(sample)} monthly returns")
-        if (start, end) != (choices[0], choices[-1]):
-            st.caption(f"Available shared coverage {choices[0]} to {choices[-1]}")
-        st.caption(f"Monthly rebalancing · Annual risk-free rate {risk_free:.2f}%")
         if coverage.unavailable_months or coverage.complete_months_outside_run:
             st.warning(
                 f"Coverage exclusions: {coverage.unavailable_months} months lacked a complete shared return. "
                 f"{coverage.complete_months_outside_run} additional complete months were outside the longest contiguous run."
             )
-        st.subheader("Executive overview")
         if len(sample) < 12:
             st.warning(
                 "Short sample: With fewer than 12 monthly returns, annualized return and volatility "
                 "can be unstable and should not be used as long-term expectations."
             )
-        performance_table(results)
-
-    with research_finding:
-        st.subheader("Research Findings")
         headline, detail = finding_text(results)
-        st.markdown(f"**{headline}** {detail}")
-        st.caption(
-            "These findings use invented observations. Returns are measured monthly." if synthetic else
-            "These findings describe the imported sample. Monthly data can miss deeper losses within a month."
-        )
+        with st.container(key="findings"):
+            text_col, mix_col = st.columns([3, 2], gap="large")
+            with text_col:
+                st.subheader("Research Findings", anchor=False)
+                st.markdown(f"**{headline}** {detail}")
+                st.caption(
+                    "These findings use invented observations. Returns are measured monthly." if synthetic else
+                    "These findings describe the imported sample. Monthly data can miss deeper losses within a month."
+                )
+            with mix_col:
+                st.html(allocation_bars(portfolios, assets))
+        st.html(section("Executive overview", "Annualized figures for the selected period."))
+        with st.container(key="overview"):
+            performance_table(results)
 
-    summary, risks, stress = st.tabs(["Comparison", "Diversification", "Stress testing"])
-    with summary:
-        render_paths(comparison, results)
-    with risks:
-        render_diversification(sample, portfolios)
-    with stress:
-        render_stress(comparison, synthetic)
-    with st.expander("Data and calculation assumptions"):
-        st.write(
-            "Returns are changes in total-return levels. Target weights reset at the prior month-end, before the next month’s return. "
-            "Trading costs, taxes, fees outside the source series, and cash flows are excluded. "
-            "Volatility and Sharpe use sample monthly standard deviation and square-root-of-12 scaling. "
-            "Sharpe uses a constant effective annual risk-free rate converted to a monthly rate. "
-            "Monthly sampling can miss intramonth losses. Imported adjustments, data rights, and currency are the uploader's responsibility."
-        )
+    with main:
+        summary, risks, stress = st.tabs(["Comparison", "Diversification", "Stress testing"])
+        with summary:
+            render_paths(comparison, results)
+        with risks:
+            render_diversification(sample, portfolios)
+        with stress:
+            render_stress(comparison, synthetic)
+        with st.expander("Data and calculation assumptions"):
+            st.write(
+                "Returns are changes in total-return levels. Target weights reset at the prior month-end, before the next month’s return. "
+                "Trading costs, taxes, fees outside the source series, and cash flows are excluded. "
+                "Volatility and Sharpe use sample monthly standard deviation and square-root-of-12 scaling. "
+                "Sharpe uses a constant effective annual risk-free rate converted to a monthly rate. "
+                "Monthly sampling can miss intramonth losses. Imported adjustments, data rights, and currency are the uploader's responsibility."
+            )
