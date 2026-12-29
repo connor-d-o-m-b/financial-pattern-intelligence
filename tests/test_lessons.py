@@ -6,6 +6,36 @@ import subprocess
 import pytest
 
 
+def test_lessons_require_a_click_on_first_and_return_visits():
+    if not shutil.which("node"):
+        pytest.skip("Node is required for the browser logic checks")
+    code = r"""
+    const assert = require("node:assert/strict"), vm = require("node:vm"), fs = require("node:fs");
+    const data = fs.readFileSync("public/series.json", "utf8");
+    const script = ["model","explain","lessons","terminal"].map(n =>
+        fs.readFileSync("public/"+n+".js","utf8")).join("\n");
+    for(const progress of [null, "[1,0,0]", "[2,2,2]"]){
+      let opened=0;
+      const nodes = {data:{textContent:data}};
+      const el = id=>nodes[id]??={
+        clientWidth:350,clientHeight:240,classList:{add(){},remove(){}},
+        setAttribute(){},addEventListener(){},focus(){},showModal(){opened++}
+      };
+      vm.runInNewContext(script,{
+        document:{getElementById:el,querySelectorAll:()=>[],addEventListener(){}},
+        window:{addEventListener(){},matchMedia:()=>({matches:false})},
+        localStorage:{getItem:()=>progress},location:{protocol:"https:",hash:""}
+      });
+      assert.match(nodes.main.innerHTML,/U.S. Treasury yield curve/);
+      assert.equal(opened,0);
+      nodes.lessons.onclick();
+      assert.equal(opened,1);
+      assert.equal(nodes.dialogTitle.textContent,"Mini lessons");
+    }
+    """
+    subprocess.run(["node", "-e", code], cwd=Path(__file__).resolve().parents[1], check=True)
+
+
 def test_lesson_examples_and_playback():
     if not shutil.which("node"):
         pytest.skip("Node is required for the browser logic checks")
