@@ -66,6 +66,21 @@ svg.plot{display:block;overflow:visible;width:100%;height:100%;font-family:var(-
 .story .icon{width:1.45rem;height:1.45rem;flex:none;color:var(--gold)}
 .story p{margin-top:.4rem;max-width:95ch;color:#bcc4cf;font-size:.955rem}
 .story a,#body a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.caption,.side .caption{color:#c3ccd6;line-height:1.5;margin-top:.5rem;max-width:78ch}
+.chartPanel .scrub{margin-bottom:0}
+.interpretation{color:#dce1e9;line-height:1.55;font-size:.94rem;padding:.85rem 0 0;border-top:1px solid var(--rule)}
+.interpretation strong{color:var(--gold);font-weight:600}
+.explain{margin-top:.8rem;border-top:1px solid var(--rule);padding-top:.4rem}
+.explain summary{display:flex;gap:.6rem;align-items:center;cursor:pointer;min-height:44px;color:var(--blue);font-size:.92rem;font-weight:550;list-style:none}
+.explain summary::-webkit-details-marker{display:none}
+.explain summary::before{content:"+";font:1.2rem var(--mono)}
+.explain[open] summary::before{content:"−"}
+.explain p,.more .explain p{margin:.35rem 0 .8rem;max-width:78ch;color:#c6cdd7;line-height:1.65;font-size:.94rem}
+.explain b{font-weight:600;color:var(--ink)}
+.explain a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.chartPanel .explain{margin-bottom:-.4rem}
+.chartPanel:has(.explain[open]) + .side,.grid.more:has(.explain[open])>.panel{align-self:start}
+.more .intro{margin:0 0 .9rem;max-width:75ch}
 .more .panelhead{margin-bottom:1rem}
 .more p,.side p{margin-top:.6rem}
 table{width:100%;border-collapse:collapse;font-size:.89rem}
