@@ -26,7 +26,7 @@ def test_pages_artifact_uses_current_python_sources(tmp_path):
     assert "Treasury study" in dashboard and "classic.html" in dashboard
     assert 'src="http' not in dashboard and "fetch(" not in dashboard
     assert len(dashboard.encode()) < 100_000
-    for filename in ("model.js", "terminal.js", "explain.js", "share.js", "series.json", "terminal.css"):
+    for filename in ("model.js", "terminal.js", "explain.js", "lessons.js", "share.js", "series.json", "terminal.css"):
         assert (ROOT / "public" / filename).read_text(encoding="utf-8") in dashboard
     assert 'FPI_PUBLIC_DEMO: "1"' in index
     assert 'fetch("./app.json")' in index

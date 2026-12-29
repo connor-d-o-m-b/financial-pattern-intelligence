@@ -140,3 +140,50 @@ main{padding-top:clamp(1.75rem,2.7vw,2.4rem)}
 }
 @media(prefers-reduced-motion:no-preference){button,a{transition:background-color .14s,color .14s}}
 @media print{header,footer,.actions,.scrub,.seg{display:none}body{print-color-adjust:exact}.panel{break-inside:avoid}}
+.resources{display:flex;align-items:center;gap:.6rem}
+#lessons,#play{color:var(--blue);border:0;background:transparent;gap:.35rem;padding:.35rem .4rem}
+#lessons:hover,#play:hover{background:#203238}
+.key{margin-block:0}
+#play{margin-left:auto;min-width:4.6rem}
+.both{border:1px solid var(--rule);background:var(--panel);border-radius:10px;padding:.35rem 1.3rem;margin-top:1rem}
+.both details{padding:0;border:0;margin:0}
+.courses,.answers{display:grid;gap:.55rem;margin:.9rem 0}
+.courses button,.answers button{justify-content:flex-start;text-align:left;padding:.6rem .9rem;font-size:.94rem}
+.courses button{justify-content:space-between}
+.courses small,.sample small{display:block;font-weight:400}
+.lesson h3{margin-top:1rem;line-height:1.35}
+.sample{padding:.95rem;background:var(--bg);border-radius:8px;margin:1rem 0}
+.sample .bar{display:grid;grid-template-columns:30% 1fr 7ch;align-items:center;gap:.55rem;margin-top:.7rem}
+.bar i{height:6px;background:#343a44;position:relative;border-radius:2px}
+.bar em{position:absolute;height:100%;border-radius:2px;transform-origin:left}
+.signed:after{content:"";position:absolute;background:#b2bccb;left:50%;top:-3px;height:12px;width:1px}
+.sample b{font:1rem var(--mono);text-align:right}
+progress{accent-color:var(--blue);width:30%;max-width:9rem;height:.6rem}
+.answers .correct:disabled{color:var(--blue);border-color:currentColor;opacity:1}
+.answers .retry{border-color:var(--gold)}
+#hint:not(:empty){color:var(--ink);margin:.6rem 0;scroll-margin-bottom:4rem}
+#continue{background:var(--gold);color:var(--bg)}
+@media(max-width:36rem){
+  .brand{font-size:0;gap:.3rem}
+  .brand::after{content:'FPI';font-size:1.1rem}
+  .resources{gap:.2rem}
+  .key{gap:.32rem;font-size:.74rem}
+  #play{min-width:44px;padding:0}
+  #play span{display:none}
+  dialog{padding:1rem}
+  .sample .bar{gap:.35rem}
+  .sample b{font-size:.9rem}
+  .key i.region{margin-left:0}
+}
+@media(min-width:59rem) and (max-width:71rem){
+  .top{gap:1rem}nav{gap:1.15rem}.quiet span{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes trace{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -2% 0 0)}}
+  @keyframes focusPoint{from{opacity:0}to{opacity:1}}
+  .reveal .trace{animation:trace .65s cubic-bezier(.22,.65,.25,1) both}
+  .reveal #marker{animation:focusPoint .2s .5s both}
+  @keyframes grow{from{transform:scaleX(0)}}
+  .bar em{animation:grow .4s both}
+  .reveal .mini svg{animation:focusPoint .45s both}
+}
