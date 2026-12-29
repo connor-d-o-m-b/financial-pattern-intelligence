@@ -23,7 +23,7 @@ def build(output: Path) -> None:
     copyfile(ROOT / "public" / "index.html", output / "classic.html")
     copyfile(ROOT / "public" / "preview.png", output / "preview.png")
     template = (ROOT / "public" / "terminal.html").read_text(encoding="utf-8")
-    for name in ("terminal.css", "series.json", "model.js", "share.js", "terminal.js"):
+    for name in ("terminal.css", "series.json", "model.js", "share.js", "explain.js", "terminal.js"):
         template = template.replace("{{" + name + "}}", (ROOT / "public" / name).read_text(encoding="utf-8"))
     (output / "index.html").write_text(template, encoding="utf-8")
     copyfile(ROOT / "LICENSE", output / "LICENSE")

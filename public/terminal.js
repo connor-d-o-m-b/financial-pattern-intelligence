@@ -49,7 +49,9 @@ function share(){
   $('card').onclick=()=>download('.svg',chartCard(view,pos),'image/svg+xml;charset=utf-8');
   $('csv').onclick=()=>download('.csv',view.csv.map(row=>row.join(',')).join('\r\n'),'text/csv;charset=utf-8');
   $('report').onclick=()=>download('.txt',['Financial Pattern Intelligence — Connor',view.title,view.tag,view.note,
-    'Selected month-end: '+view.dates[pos],view.readout(pos),...Array.from(document.querySelectorAll('#findings h2, #findings p, #findings table'),el=>el.innerText),
+    'Selected month-end: '+view.dates[pos],view.readout(pos),$('caption').textContent,$('reading').textContent,view.guide.sideCaption,
+    ...Array.from($('main').querySelectorAll('.chartPanel details p'),el=>el.textContent),
+    ...Array.from(document.querySelectorAll('#findings h2, #findings p, #findings table'),el=>el.tagName==='TABLE'?el.innerText:el.textContent),
     'For education only. These results describe the sample and do not predict future returns.'].join('\n\n'),'text/plain;charset=utf-8');
 }
 function treasuryView(s){
@@ -58,19 +60,20 @@ function treasuryView(s){
   const {start,end,best}=streak(y),count=y.filter(x=>x<0).length;
   const selected=rows[s.i]??rows.at(-1);
   const range=best?date(dates[start])+' through '+date(dates[end]):'';
-  return {title:'U.S. Treasury yield curve',tag:'Historical data',dates,y,unit:'bp',fmt:v=>sign(v)+' bp',
+  const guide=treasuryGuide(rows,y);
+  return {guide,title:'U.S. Treasury yield curve',tag:'Historical data',dates,y,unit:'bp',fmt:v=>sign(v)+' bp',
     chart:'10Y − 2Y spread',control:seg(['1Y','3Y','5Y','All'],s.span),
     choose:x=>{s.span=x; const offset={All:0,'5Y':24,'3Y':48,'1Y':72}[x];
       s.i=Math.max(0,rates.indexOf(selected)-offset);if(rates.indexOf(selected)<offset)s.i=83-offset},
     stats:stat('Period high',sign(high)+' bp')+stat('Period low',sign(low)+' bp')+stat('Inverted',count+' / '+rows.length,'gold'),
     key:'Spread in basis points',region:count?'Below zero':'',side:'Yield curve',ticks:6,
     detail:i=>`<div class="figure gold">${sign(y[i])} <small>bp</small></div><p>${y[i]===0?'Flat at 2 and 10 years':y[i]<0?'Inverted':'Upward from 2 to 10 years'} · ${dates[i]}</p>
-      <div class="mini" id="mini"></div><div class="tail">${line('2-year yield',rows[i][1].toFixed(2)+'%')}${line('10-year yield',rows[i][5].toFixed(2)+'%')}${line('30-year yield',rows[i][7].toFixed(2)+'%')}</div>`,
+      <p class="caption">${guide.sideCaption}</p><div class="mini" id="mini"></div><div class="tail">${line('2-year yield',rows[i][1].toFixed(2)+'%')}${line('10-year yield',rows[i][5].toFixed(2)+'%')}${line('30-year yield',rows[i][7].toFixed(2)+'%')}</div>`,
     mini:i=>smallPlot(tenure,rows[i].slice(1),false),
     extra:story(best?`The 10-year yield closed below the 2-year at ${best} consecutive month-ends.`:'The 10-year yield never finished a month below the 2-year in this sample.',
       (best?`From ${range}, the spread was negative at each month-end. `:'')+
       `The lowest reading was ${sign(low)} basis points in ${date(dates[y.indexOf(low)])}. A negative spread means the shorter maturity yielded more. This comparison covers month-ends only. <a href="${source}" target="_blank" rel="noopener">Source · U.S. Treasury ↗</a>`)+
-      `<section class="panel more"><div class="panelhead"><h2>Year-end observations</h2><small>Par yields by maturity</small></div>`+
+      `<section class="panel more"><div class="panelhead"><h2>Year-end observations</h2><small>Par yields by maturity</small></div><p class="intro">Each row compares the last published yields in December. These snapshots can hide changes during the year. Use the monthly chart to see what happened in between.</p>`+
       table(['Date','2-year','10-year','Spread'],rows.filter(r=>r[0].slice(5,7)==='12').reverse().map(r=>[r[0],r[1].toFixed(2)+'%',r[5].toFixed(2)+'%',sign(spread(r))+' bp']))+'</section>',
     readout:i=>[date(dates[0])+' to '+date(dates.at(-1)), '10Y minus 2Y = '+sign(y[i])+' bp',...tenure.map((k,j)=>k+'Y '+rows[i][j+1].toFixed(2)+'%')].join('\n'),
     note:'Last available par yields each month. 10Y minus 2Y, in basis points. Source: '+source,
@@ -80,7 +83,8 @@ function marketView(s){
   const rows=sample.slice(s.start,s.end+1),{x,y,r,rolling}=market(rows,s.year,s.w);
   const dates=rows.slice(s.w-1).map(r=>r[0]);
   const latest=rolling.at(-1);
-  return {year:s.year,window:s.w,title:'Equities & Treasury yields',tag:'Simulated data',dates,y:rolling,base:r,fmt:coef,
+  const guide=marketGuide(rows,x,y,rolling,s.year,s.w);
+  return {guide,year:s.year,window:s.w,title:'Equities & Treasury yields',tag:'Simulated data',dates,y:rolling,base:r,fmt:coef,
     period:date(rows[0][0])+' – '+date(rows.at(-1)[0]),unit:'r',chart:'Rolling correlation',
     actions:`<select aria-label="Treasury maturity" id="year"><option value="10">10-year yield</option><option value="2" ${s.year===2?'selected':''}>2-year yield</option></select><button id="adjust">${knobs} Dates</button>`,
     control:seg([6,12,24,36,60].filter(v=>v<rows.length).map(v=>v+'M'),s.w+'M'),
@@ -88,7 +92,7 @@ function marketView(s){
     stats:stat('Full period',coef(r))+stat('Latest '+s.w+'M',coef(latest),'gold')+stat('Months',rows.length),
     key:s.w+'-month r',second:'Full period',side:'Window detail',
     detail:i=>`<div class="figure gold">${coef(rolling[i])}</div><p>${date(rows[i][0])} – ${date(dates[i])}</p>
-    <div class="mini" id="mini"></div><div class="tail">${line('Equity return · monthly mean',mean(x.slice(i,i+s.w)).toFixed(2)+'%')}${line('Yield change · monthly mean',sign(mean(y.slice(i,i+s.w)),1)+' bp')}<p>Each dot pairs one month’s equity return (horizontal) with its yield change (vertical).</p></div>`,
+    <p class="caption">${guide.sideCaption}</p><div class="mini" id="mini"></div><div class="tail">${line('Equity return · monthly mean',mean(x.slice(i,i+s.w)).toFixed(2)+'%')}${line('Yield change · monthly mean',sign(mean(y.slice(i,i+s.w)),1)+' bp')}${guide.example(i)}</div>`,
     mini:i=>smallPlot(x.slice(i,i+s.w),y.slice(i,i+s.w),true),
     extra:story('How much does the time window matter?',`The correlation between simulated equity returns and changes in the ${s.year}-year yield was ${coef(r)} across ${rows.length} months and ${coef(latest)} in the last ${s.w}. The simulation deliberately changes this relationship over time. Short windows are sensitive to individual observations. These coefficients describe linear association and cannot establish causation.`),
     readout:i=>'Window '+rows[i][0]+' to '+dates[i]+' | r = '+coef(rolling[i]),
@@ -105,24 +109,25 @@ function riskView(s){
   const stress=pair.map(p=>path(p.returns.slice(s.from,s.to+1)));
   const recovery=p=>p.depth===0?'No loss':p.recovery<0?'Unrecovered':(p.recovery-p.trough)+' mo';
   const menu=id=>`<select id="${id}" aria-label="Stress ${id}">${options(assets,s[id],r=>date(r[0]))}</select>`;
-  return {title:'Portfolio risk',tag:'Simulated data',dates,y:series[0],y2:series[1],unit:growth?'$':'%',fmt,
+  const guide=portfolioGuide(pair,dates,growth);
+  return {guide,title:'Portfolio risk',tag:'Simulated data',dates,y:series[0],y2:series[1],unit:growth?'$':'%',fmt,
     actions:`<button id="adjust">${knobs} Edit allocations</button>`,
     chart:growth?'Growth of $100':'Drawdown history',control:seg(['Growth','Drawdown'],s.mode),choose:v=>s.mode=v,
     stats:stat(growth?'Portfolio A':'Worst A',fmt(growth?series[0].at(-1):pair[0].depth),'gold')+
       stat(growth?'Portfolio B':'Worst B',fmt(growth?series[1].at(-1):pair[1].depth),'blue')+stat('Horizon','18 yrs'),
     side:'Monthly snapshot',key:'Portfolio A',second:'Portfolio B',
     detail:i=>`<div class="stats">${series.map((v,j)=>stat(j?'Portfolio B':'Portfolio A',fmt(v[i]),j?'blue':'gold')).join('')}</div>
-      <p>${growth?'Account values':'Drawdowns'} at ${date(dates[i])}</p><br><h3>Target weights</h3>`+
+      <p>${growth?'Account values':'Drawdowns'} at ${date(dates[i])}</p><br><h3>Target weights</h3><p class="caption">${guide.sideCaption}</p>`+
       table(['Asset','A','B'],names.map((n,k)=>[n,...s.weights.map(w=>w[k]+'%')]))+
       '<p>Portfolios reset to these weights at each month-end. Both use the same 216 simulated monthly returns.</p>',
-    extra:`<div class="grid more"><section class="panel"><div class="panelhead"><h2>Performance & risk</h2><small>Annual risk-free rate · ${s.rf}%</small></div>`+
+    extra:`<div class="grid more"><section class="panel"><div class="panelhead"><h2>Performance & risk</h2><small>Annual risk-free rate · ${s.rf}%</small></div><p class="intro">Compare the pace of growth with the size of the swings and the time it took each portfolio to recover.</p>`+
       table(['Metric','A','B'],[comp('Annual growth',p=>pct(p.annual)),comp('Volatility',p=>pct(p.vol)),comp('Sharpe ratio',p=>p.sharpe?.toFixed(2)??'—'),comp('Max drawdown',p=>pct(p.depth)),comp('Trough to recovery',recovery)])+
-      '</section><section class="panel"><div class="panelhead"><h2>Risk contributions</h2></div>'+
+      performanceGuide(pair,dates,s.rf)+'</section><section class="panel"><div class="panelhead"><h2>Risk contributions</h2></div><p class="intro">Which holdings drove the ups and downs? Compare these percentages with the target weights above.</p>'+
       table(['Asset','A','B'],names.map((n,i)=>comp(n,p=>pct(p.risk[i]))))+
-      '<p>Each holding’s share of variance can differ from its allocation. Negative values indicate a reduction in overall risk.</p></section></div>'+
-      `<section class="panel more"><div class="panelhead"><h2>Stress test</h2><div class="actions"><button id="one">Shock 1</button><button id="two">Shock 2</button>${menu('from')} – ${menu('to')}</div></div>`+
+      contributionGuide(pair[0],s.weights[0])+'</section></div>'+
+      `<section class="panel more"><div class="panelhead"><h2>Stress test</h2><div class="actions"><button id="one">Shock 1</button><button id="two">Shock 2</button>${menu('from')} – ${menu('to')}</div></div><p class="intro">Compare how the same two portfolios fared over a shorter period. Both preset shocks use invented returns, even though the dates are real.</p>`+
       table(['Within period','A','B'],[['Total return',...stress.map(p=>pct(p.total))],['Worst drawdown',...stress.map(p=>pct(p.depth))]])+
-      '<p>The simulation subtracts 11 percentage points from equity returns and 2 from bond returns in September and October 2008 and March 2020. These invented shocks illustrate portfolio behavior. They do not reproduce historical losses.</p></section>',
+      stressGuide(stress,date(assets[s.from][0]),date(assets[s.to][0]))+'</section>',
     readout:i=>vLabel(i),
     note:`Hypothetical monthly rebalancing. Equities / bonds / cash (%): A ${s.weights[0].join('/')}, B ${s.weights[1].join('/')}. Stress period ${assets[s.from][0]} to ${assets[s.to][0]}.`,
     csv:[['month','equity','bonds','cash','return_A','return_B','wealth_A','wealth_B','drawdown_A','drawdown_B'],...assets.map((r,i)=>[...r,...pair.map(p=>p.returns[i]),...pair.map(p=>100*p.wealth[i+1]),...pair.map(p=>p.dd[i+1])])]};
@@ -178,8 +183,8 @@ function smallPlot(xs,ys,scatter){
     out+='<polyline fill="none" stroke="'+blue+'" stroke-width="2" points="'+xs.map((x,i)=>X(x)+','+Y(ys[i])).join(' ')+'"/>';
     xs.forEach(x=>{if([2,5,10,20,30].includes(x)&&(w>315||x!==5))out+=txt(X(x),h-6,x+'Y')});
   }
-  xs.forEach((x,i)=>out+=`<g><title>${scatter?x.toFixed(2)+'%, '+ys[i].toFixed(1)+' bp':x+'Y · '+ys[i].toFixed(2)+'%'}</title>${dotAt(X(x),Y(ys[i]),scatter?3.5:4,scatter?gold:blue)}</g>`);
-  el.innerHTML=svg(w,h,out,scatter?'Monthly return vs yield change scatter plot':xs.map((x,i)=>x+' years '+ys[i]+'%').join(', '));
+  xs.forEach((x,i)=>out+=`<g><title>${scatter?x.toFixed(2)+'%, '+ys[i].toFixed(1)+' bp':x+'Y · '+ys[i].toFixed(2)+'%'}</title>${dotAt(X(x),Y(ys[i]),scatter&&i===xs.length-1?5:4,scatter&&i!==xs.length-1?gold:blue)}</g>`);
+  el.innerHTML=svg(w,h,out,scatter?'Stock returns and yield changes. The blue dot marks the selected month.':xs.map((x,i)=>x+' years '+ys[i]+'%').join(', '));
 }
 let pixel;
 function draw(){
@@ -234,10 +239,12 @@ function inspect(i){
   $('scrub').setAttribute('aria-valuetext',date(v.dates[pos])+', '+display);
   $('when').value=$('date').textContent=date(v.dates[pos]);
   $('prev').disabled=pos===0;$('next').disabled=pos===v.y.length-1;
+  $('reading').innerHTML=v.guide.reading(pos);
   $('detail').innerHTML=v.detail(pos);
   v.mini?.(pos);
 }
 function render(){
+  const expanded=[...document.querySelectorAll('details.explain[open]')].map(el=>el.id);
   tab=location.hash.slice(1);
   if(!Object.hasOwn(state,tab))tab='treasury';
   document.querySelectorAll('nav a').forEach(a=>{
@@ -248,12 +255,14 @@ function render(){
   pos=Math.min(v.y.length-1,s.i);
   $('main').innerHTML=`<div class="heading"><div><h1>${v.title}</h1><div class="tags"><span class="badge ${tab==='treasury'?'':'sim'}">${v.tag}</span> · ${v.period||date(v.dates[0])+' – '+date(v.dates.at(-1))}</div></div><div class="actions ${v.actions?'':'only'}">${v.actions||''}${exp}</div></div>
     <div class="grid"><section class="panel chartPanel">
-    <div class="panelhead"><h2>${v.chart}</h2>${v.control}</div><div class="stats">${v.stats}</div>
+    <div class="panelhead"><h2>${v.chart}</h2>${v.control}</div><p class="caption" id="caption">${v.guide.caption}</p><div class="stats">${v.stats}</div>
     <div class="key"><i></i>${v.key}${v.second?'<i class="dash"></i>'+v.second:''}${v.region?'<i class="region"></i>'+v.region:''}</div>
-    <div id="plot"></div>
-    <div class="scrub"><button id="prev" aria-label="Previous month">${icon('M15 5l-7 7 7 7')}</button><output for="scrub" id="when"></output><input id="scrub" type="range" aria-label="Inspect month" min="0" max="${v.y.length-1}" value="${pos}"><button id="next" aria-label="Next month">${icon('M9 5l7 7-7 7')}</button></div></section>
+    <div id="plot" aria-describedby="caption reading"></div>
+    <div class="scrub"><button id="prev" aria-label="Previous month">${icon('M15 5l-7 7 7 7')}</button><output for="scrub" id="when"></output><input id="scrub" type="range" aria-label="Inspect month" aria-describedby="reading" min="0" max="${v.y.length-1}" value="${pos}"><button id="next" aria-label="Next month">${icon('M9 5l7 7-7 7')}</button></div>
+    <p class="interpretation" id="reading"></p>${v.guide.method}</section>
     <aside class="panel side"><div class="row"><h2>${v.side}</h2><small id="date"></small></div><div id="detail"></div></aside></div>
     <div id="findings">${v.extra}</div>`;
+  for(const id of expanded)if($(id))$(id).open=true;
   $('save').onclick=share;
   $('prev').onclick=()=>inspect(pos-1);$('next').onclick=()=>inspect(pos+1);
   $('scrub').oninput=e=>inspect(+e.target.value);
