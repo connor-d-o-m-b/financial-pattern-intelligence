@@ -19,9 +19,15 @@ def test_pages_artifact_uses_current_python_sources(tmp_path):
     )
 
     assert {path.name for path in tmp_path.iterdir()} == {
-        "index.html", "app.json", ".nojekyll", "LICENSE",
+        "index.html", "classic.html", "preview.png", "app.json", ".nojekyll", "LICENSE",
     }
-    index = (tmp_path / "index.html").read_text()
+    index = (tmp_path / "classic.html").read_text(encoding="utf-8")
+    dashboard = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert "Treasury study" in dashboard and "classic.html" in dashboard
+    assert 'src="http' not in dashboard and "fetch(" not in dashboard
+    assert len(dashboard.encode()) < 100_000
+    for filename in ("model.js", "terminal.js", "share.js", "series.json", "terminal.css"):
+        assert (ROOT / "public" / filename).read_text(encoding="utf-8") in dashboard
     assert 'FPI_PUBLIC_DEMO: "1"' in index
     assert 'fetch("./app.json")' in index
     # The demo never calls FRED, so it must not download requests and its dependencies.
