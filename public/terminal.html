@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Financial Pattern Intelligence | Connor’s research dashboard</title>
+<meta name="description" content="Explore 84 month-end U.S. Treasury curves, rolling correlations and simulated portfolio risk in an interactive finance project by Connor.">
+<meta name="theme-color" content="#0c0e11">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://connor-d-o-m-b.github.io/financial-pattern-intelligence/">
+<meta property="og:title" content="Financial Pattern Intelligence | Connor’s research dashboard">
+<meta property="og:description" content="Explore the 2019–2025 U.S. Treasury yield curve, then test rolling correlations and portfolio risk with simulated data.">
+<meta property="og:image" content="https://connor-d-o-m-b.github.io/financial-pattern-intelligence/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The 10-year minus 2-year Treasury spread dips below zero from July 2022 to July 2024 at month-end.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffb650'/%3E%3Cpath d='M6 24V16M15 24V10M24 24V5' stroke='black' stroke-width='5'/%3E%3C/svg%3E">
+<style>{{terminal.css}}</style></head>
+<body><header><div class="wrap top">
+<a class="brand" href="#treasury" aria-label="Financial Pattern Intelligence home"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 27V16L9 12V27ZM12 27V10L20 6V27ZM23 27V5L31 1V27Z"/></svg>Financial Pattern Intelligence</a>
+<nav aria-label="Workspace"><a href="#treasury">Treasury study</a><a href="#market">Market research</a><a href="#risk">Portfolio risk</a></nav>
+<button class="quiet" id="guide" aria-label="Methods and project information"><svg class="icon" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q16 3 12 6V21"/></svg><span>Methods</span></button>
+</div></header>
+<main class="wrap" id="main"><noscript>Enable JavaScript to explore this dashboard. Calculations run on your device.</noscript></main>
+<footer class="wrap"><div>Built by <strong>Connor</strong> <span>·</span> Educational research only</div>
+<div><a id="classic" href="./classic.html">Original Python demo ↗</a><a href="https://github.com/connor-d-o-m-b/financial-pattern-intelligence" target="_blank" rel="noopener">GitHub ↗</a></div></footer>
+<dialog id="modal" aria-labelledby="dialogTitle"><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close dialog">×</button></div><div id="body"></div></dialog>
+<script id="data" type="application/json">{{series.json}}</script>
+<script>{{model.js}}</script>
+<script>{{share.js}}</script>
+<script>{{terminal.js}}</script>
+</body></html>

@@ -20,7 +20,12 @@ def build(output: Path) -> None:
     files[".streamlit/config.toml"] = (ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8")
 
     (output / "app.json").write_text(json.dumps(files, ensure_ascii=False), encoding="utf-8")
-    copyfile(ROOT / "public" / "index.html", output / "index.html")
+    copyfile(ROOT / "public" / "index.html", output / "classic.html")
+    copyfile(ROOT / "public" / "preview.png", output / "preview.png")
+    template = (ROOT / "public" / "terminal.html").read_text(encoding="utf-8")
+    for name in ("terminal.css", "series.json", "model.js", "share.js", "terminal.js"):
+        template = template.replace("{{" + name + "}}", (ROOT / "public" / name).read_text(encoding="utf-8"))
+    (output / "index.html").write_text(template, encoding="utf-8")
     copyfile(ROOT / "LICENSE", output / "LICENSE")
     (output / ".nojekyll").touch()
 

@@ -1,4 +1,6 @@
-# Free public demo
+# Public deployment
+
+The build produces a standalone [research dashboard](terminal.md) at `index.html`. The remainder of this document describes the original Python demo at `classic.html` and the shared deployment process. Startup measurements below apply only to that original app.
 
 GitHub Pages can serve this static application from a public repository on GitHub Free. Stlite runs Streamlit inside a Pyodide browser worker, and Plotly renders the charts in the browser. The build packages the same Python sources used by the local Streamlit app. No server, API key, subscription, or payment information is required.
 

@@ -1,5 +1,7 @@
 # Demo guide
 
+For the new homepage, start with the [Treasury walkthrough](terminal.md). The script below covers the two synthetic workspaces in the original Python demo.
+
 A five-minute walkthrough of the public demo and the questions it tends to raise. Every figure below comes from the synthetic defaults. Change a setting and the numbers change with it.
 
 ## Five-minute script
