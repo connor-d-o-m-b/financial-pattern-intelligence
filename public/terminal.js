@@ -23,6 +23,7 @@ const state={treasury:{span:'All',i:53},market:{year:10,w:24,start:0,end:131,i:1
   risk:{weights:[[70,25,5],[40,50,10]],rf:0,mode:'Growth',i:216,from:20,to:26}};
 let tab,view,pos;
 function showModal(title,content){
+  pauseChart();
   $('dialogTitle').textContent=title;
   $('body').innerHTML=content;
   $('modal').showModal();
@@ -50,7 +51,7 @@ function share(){
   $('csv').onclick=()=>download('.csv',view.csv.map(row=>row.join(',')).join('\r\n'),'text/csv;charset=utf-8');
   $('report').onclick=()=>download('.txt',['Financial Pattern Intelligence — Connor',view.title,view.tag,view.note,
     'Selected month-end: '+view.dates[pos],view.readout(pos),$('caption').textContent,$('reading').textContent,view.guide.sideCaption,
-    ...Array.from($('main').querySelectorAll('.chartPanel details p'),el=>el.textContent),
+    ...Array.from($('main').querySelectorAll('.chartPanel details p,.both details p'),el=>el.textContent),
     ...Array.from(document.querySelectorAll('#findings h2, #findings p, #findings table'),el=>el.tagName==='TABLE'?el.innerText:el.textContent),
     'For education only. These results describe the sample and do not predict future returns.'].join('\n\n'),'text/plain;charset=utf-8');
 }
@@ -84,7 +85,7 @@ function marketView(s){
   const dates=rows.slice(s.w-1).map(r=>r[0]);
   const latest=rolling.at(-1);
   const guide=marketGuide(rows,x,y,rolling,s.year,s.w);
-  return {guide,year:s.year,window:s.w,title:'Equities & Treasury yields',tag:'Simulated data',dates,y:rolling,base:r,fmt:coef,
+  return {guide,axes:{x,y},year:s.year,window:s.w,title:'Equities & Treasury yields',tag:'Simulated data',dates,y:rolling,base:r,fmt:coef,
     period:date(rows[0][0])+' – '+date(rows.at(-1)[0]),unit:'r',chart:'Rolling correlation',
     actions:`<select aria-label="Treasury maturity" id="year"><option value="10">10-year yield</option><option value="2" ${s.year===2?'selected':''}>2-year yield</option></select><button id="adjust">${knobs} Dates</button>`,
     control:seg([6,12,24,36,60].filter(v=>v<rows.length).map(v=>v+'M'),s.w+'M'),
@@ -167,7 +168,10 @@ const txt=(x,y,t,a='middle',c='')=>`<text x="${x}" y="${y}" text-anchor="${a}" $
 const dotAt=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
 function smallPlot(xs,ys,scatter){
   const el=$('mini'),w=el.clientWidth,h=el.clientHeight;
-  const ymin=Math.min(...ys),ymax=Math.max(...ys),xmin=Math.min(...xs),xmax=Math.max(...xs);
+  const fixed=timer!==null;
+  const rangeX=fixed&&scatter?view.axes.x:xs,rangeY=fixed&&scatter?view.axes.y:ys;
+  const ymin=fixed&&!scatter?0:Math.min(...rangeY),ymax=fixed&&!scatter?6:Math.max(...rangeY);
+  const xmin=Math.min(...rangeX),xmax=Math.max(...rangeX);
   const X=x=>48+(x-xmin)/(xmax-xmin)*(w-65);
   const Y=y=>16+(ymax-y)/(ymax-ymin)*(h-46);
   let out='';
@@ -186,7 +190,35 @@ function smallPlot(xs,ys,scatter){
   xs.forEach((x,i)=>out+=`<g><title>${scatter?x.toFixed(2)+'%, '+ys[i].toFixed(1)+' bp':x+'Y · '+ys[i].toFixed(2)+'%'}</title>${dotAt(X(x),Y(ys[i]),scatter&&i===xs.length-1?5:4,scatter&&i!==xs.length-1?gold:blue)}</g>`);
   el.innerHTML=svg(w,h,out,scatter?'Stock returns and yield changes. The blue dot marks the selected month.':xs.map((x,i)=>x+' years '+ys[i]+'%').join(', '));
 }
-let pixel;
+let pixel,timer=null;
+function playLabel(){
+  const b=$('play'),on=timer!==null;
+  b.innerHTML=icon(on?'M8 5v14M16 5v14':'M6 4l13 8-13 8Z')+'<span>'+(on?'Pause':'Play')+'</span>';
+  b.setAttribute('aria-label',on?'Pause chart':'Play chart');
+  b.title=on?'Pause month-by-month playback':'Play month by month';
+}
+function pauseChart(){
+  if(timer===null)return;
+  clearInterval(timer);timer=null;
+  playLabel();
+  view.mini?.(pos);
+}
+function playChart(){
+  if(timer!==null)return pauseChart();
+  $('main').classList.remove('reveal');
+  const last=view.y.length-1;
+  timer=setInterval(()=>{
+    inspect(pos+1);
+    if(pos===last)pauseChart();
+  },Math.max(180,Math.min(550,26000/last)));
+  playLabel();
+  inspect(pos===last?0:pos);
+}
+function moveTo(i){
+  pauseChart();
+  $('main').classList.remove('reveal');
+  inspect(i);
+}
 function draw(){
   const v=view,el=$('plot'),w=el.clientWidth,h=el.clientHeight;
   const left=tab==='risk'?53:42,right=w-12,bottom=h-30,top=14;
@@ -218,10 +250,10 @@ function draw(){
     return (dash?'':`<path d="M${line} V${bottom} H${left} Z" fill="url(#fill)"/>`)+
       `<path d="M${line}" stroke="${c}" stroke-width="${dash?2:2.6}" stroke-dasharray="${dash?'6 4':'none'}" stroke-linejoin="round" fill="none"/>`+dotAt(right,Y(a.at(-1)),3,c);
   };
-  out+=trace(v.y,gold);
+  out+='<g class="trace">'+trace(v.y,gold);
   if(v.y2)out+=trace(v.y2,blue,true);
   if(v.base!=null)out+=rule(left,Y(v.base),right,Y(v.base),blue,'6 4');
-  el.innerHTML=svg(w,h,out+'<g id="marker"></g>',v.chart+' by month. Use the month slider to inspect values.');
+  el.innerHTML=svg(w,h,out+'</g><g id="marker"></g>',v.chart+' by month. Use the month slider to inspect values.');
   inspect(pos);
 }
 function inspect(i){
@@ -243,7 +275,9 @@ function inspect(i){
   $('detail').innerHTML=v.detail(pos);
   v.mini?.(pos);
 }
-function render(){
+function render(animate=true){
+  pauseChart();
+  $('main').classList.remove('reveal');
   const expanded=[...document.querySelectorAll('details.explain[open]')].map(el=>el.id);
   tab=location.hash.slice(1);
   if(!Object.hasOwn(state,tab))tab='treasury';
@@ -256,19 +290,21 @@ function render(){
   $('main').innerHTML=`<div class="heading"><div><h1>${v.title}</h1><div class="tags"><span class="badge ${tab==='treasury'?'':'sim'}">${v.tag}</span> · ${v.period||date(v.dates[0])+' – '+date(v.dates.at(-1))}</div></div><div class="actions ${v.actions?'':'only'}">${v.actions||''}${exp}</div></div>
     <div class="grid"><section class="panel chartPanel">
     <div class="panelhead"><h2>${v.chart}</h2>${v.control}</div><p class="caption" id="caption">${v.guide.caption}</p><div class="stats">${v.stats}</div>
-    <div class="key"><i></i>${v.key}${v.second?'<i class="dash"></i>'+v.second:''}${v.region?'<i class="region"></i>'+v.region:''}</div>
+    <div class="key"><i></i>${v.key}${v.second?'<i class="dash"></i>'+v.second:''}${v.region?'<i class="region"></i>'+v.region:''}<button id="play" aria-label="Play chart"></button></div>
     <div id="plot" aria-describedby="caption reading"></div>
     <div class="scrub"><button id="prev" aria-label="Previous month">${icon('M15 5l-7 7 7 7')}</button><output for="scrub" id="when"></output><input id="scrub" type="range" aria-label="Inspect month" aria-describedby="reading" min="0" max="${v.y.length-1}" value="${pos}"><button id="next" aria-label="Next month">${icon('M9 5l7 7-7 7')}</button></div>
-    <p class="interpretation" id="reading"></p>${v.guide.method}</section>
+    <p class="interpretation" id="reading"></p>${tab==='treasury'?'':v.guide.method}</section>
     <aside class="panel side"><div class="row"><h2>${v.side}</h2><small id="date"></small></div><div id="detail"></div></aside></div>
+    ${tab==='treasury'?'<div class="both">'+v.guide.method+'</div>':''}
     <div id="findings">${v.extra}</div>`;
   for(const id of expanded)if($(id))$(id).open=true;
   $('save').onclick=share;
-  $('prev').onclick=()=>inspect(pos-1);$('next').onclick=()=>inspect(pos+1);
-  $('scrub').oninput=e=>inspect(+e.target.value);
+  playLabel();$('play').onclick=playChart;
+  $('prev').onclick=()=>moveTo(pos-1);$('next').onclick=()=>moveTo(pos+1);
+  $('scrub').oninput=e=>moveTo(+e.target.value);
   const point=e=>{
     const {left,right}=pixel;
-    inspect(Math.round((e.clientX-$('plot').getBoundingClientRect().left-left)/(right-left)*(view.y.length-1)));
+    moveTo(Math.round((e.clientX-$('plot').getBoundingClientRect().left-left)/(right-left)*(view.y.length-1)));
   };
   $('plot').onpointerdown=point;
   $('plot').onpointermove=e=>{if(e.buttons===1)point(e)};
@@ -278,13 +314,19 @@ function render(){
   if($('adjust'))$('adjust').onclick=settings;
   if($('year'))$('year').onchange=e=>{s.year=+e.target.value;render();$('year').focus()};
   if(tab==='risk'){
-    function stress(a,b,id){s.from=a;s.to=b;render();$(id).focus({preventScroll:true})}
+    function stress(a,b,id){s.from=a;s.to=b;render(false);$(id).focus({preventScroll:true})}
     $('one').onclick=()=>stress(20,26,'one');$('two').onclick=()=>stress(157,160,'two');
     $('from').onchange=e=>stress(+e.target.value,Math.max(s.to,+e.target.value),'from');
     $('to').onchange=e=>stress(Math.min(s.from,+e.target.value),+e.target.value,'to');
   }
   draw();
+  if(animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)$('main').classList.add('reveal');
 }
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
-window.addEventListener('resize',()=>requestAnimationFrame(draw));
+window.addEventListener('resize',()=>requestAnimationFrame(()=>{$('main').classList.remove('reveal');draw()}));
+$('lessons').onclick=lessons;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseChart()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#play'))pauseChart()},true);
+document.addEventListener('keydown',e=>{if(!e.target.closest('#play')||e.key==='Escape')pauseChart()},true);
+$('main').addEventListener('animationend',e=>{if(e.animationName==='focusPoint'&&e.target.id==='marker')$('main').classList.remove('reveal')});
 render();
