@@ -141,8 +141,12 @@ main{padding-top:clamp(1.75rem,2.7vw,2.4rem)}
 @media(prefers-reduced-motion:no-preference){button,a{transition:background-color .14s,color .14s}}
 @media print{header,footer,.actions,.scrub,.seg{display:none}body{print-color-adjust:exact}.panel{break-inside:avoid}}
 .resources{display:flex;align-items:center;gap:.6rem}
-#lessons,#play{color:var(--blue);border:0;background:transparent;gap:.35rem;padding:.35rem .4rem}
-#lessons:hover,#play:hover{background:#203238}
+#lessons{background:var(--blue);color:#09191c;border:0;font-size:1rem;font-weight:650;min-height:3rem;min-width:11rem;padding:.65rem 1.25rem;gap:.65rem;white-space:nowrap}
+#lessons .icon{width:1.45rem;height:1.45rem;stroke-width:1.9}
+#lessons:hover{background:#99e0eb}
+#lessons:active{background:#63bdcc}
+#play{color:var(--blue);border:0;background:transparent;gap:.35rem;padding:.35rem .4rem}
+#play:hover{background:#203238}
 .key{margin-block:0}
 #play{margin-left:auto;min-width:4.6rem}
 .both{border:1px solid var(--rule);background:var(--panel);border-radius:10px;padding:.35rem 1.3rem;margin-top:1rem}
@@ -163,10 +167,11 @@ progress{accent-color:var(--blue);width:30%;max-width:9rem;height:.6rem}
 .answers .retry{border-color:var(--gold)}
 #hint:not(:empty){color:var(--ink);margin:.6rem 0;scroll-margin-bottom:4rem}
 #continue{background:var(--gold);color:var(--bg)}
-@media(max-width:36rem){
+@media(max-width:36.99rem){
   .brand{font-size:0;gap:.3rem}
   .brand::after{content:'FPI';font-size:1.1rem}
   .resources{gap:.2rem}
+  #lessons{min-width:9.5rem;padding:.6rem .8rem;gap:.45rem}
   .key{gap:.32rem;font-size:.74rem}
   #play{min-width:44px;padding:0}
   #play span{display:none}
@@ -175,8 +180,9 @@ progress{accent-color:var(--blue);width:30%;max-width:9rem;height:.6rem}
   .sample b{font-size:.9rem}
   .key i.region{margin-left:0}
 }
-@media(min-width:59rem) and (max-width:71rem){
+@media(min-width:59rem) and (max-width:74rem){
   .top{gap:1rem}nav{gap:1.15rem}.quiet span{display:none}
+  #lessons{min-width:10rem;padding-inline:.8rem}
 }
 @media(prefers-reduced-motion:no-preference){
   @keyframes trace{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -2% 0 0)}}
